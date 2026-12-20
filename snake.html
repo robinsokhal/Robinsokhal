@@ -1,0 +1,354 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robin Sokhal | Snake Game</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #8BC9E8;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  color: #111;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px;
+}
+
+h1 {
+  font-size: 23px;
+  margin: 0;
+}
+
+.name {
+  font-weight: bold;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+#score {
+  font-size: 23px;
+}
+
+canvas {
+  display: block;
+  width: min(92vw, 400px);
+  height: auto;
+  margin: 10px auto;
+  border: 4px solid #765A3B;
+  border-radius: 12px;
+  background: #F0D9B5;
+  touch-action: none;
+}
+
+button {
+  background: #A8875B;
+  color: white;
+  border: 2px solid #765A3B;
+  border-radius: 10px;
+  padding: 12px 20px;
+  font-size: 16px;
+  font-weight: bold;
+  margin: 5px;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(3, 60px);
+  justify-content: center;
+  gap: 5px;
+}
+
+.controls button {
+  padding: 12px;
+  font-size: 22px;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>SNAKE GAME</h1>
+  <div class="name">ROBIN SOKHAL</div>
+</header>
+
+<h2 id="score">Score: 0</h2>
+
+<canvas id="game" width="400" height="400"></canvas>
+
+<button onclick="startGame()">START / RESTART</button>
+<button onclick="pauseGame()">PAUSE</button>
+
+<div class="controls">
+  <span></span>
+  <button onclick="changeDirection('UP')">↑</button>
+  <span></span>
+  <button onclick="changeDirection('LEFT')">←</button>
+  <button onclick="changeDirection('DOWN')">↓</button>
+  <button onclick="changeDirection('RIGHT')">→</button>
+</div>
+
+<p>Use arrow keys, swipe or buttons to play.</p>
+<p>© Robin Sokhal</p>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const size = 20;
+const cells = 20;
+
+let snake, food, direction, nextDirection;
+let score = 0;
+let playing = false;
+let paused = false;
+let gameOver = false;
+let timer = null;
+
+function placeFood() {
+  do {
+    food = {
+      x: Math.floor(Math.random()*cells),
+      y: Math.floor(Math.random()*cells)
+    };
+  } while (snake.some(p => p.x===food.x && p.y===food.y));
+}
+
+function startGame() {
+  clearInterval(timer);
+  snake = [
+    {x:10,y:10},
+    {x:9,y:10},
+    {x:8,y:10}
+  ];
+
+  direction = "RIGHT";
+  nextDirection = "RIGHT";
+  score = 0;
+  playing = true;
+  paused = false;
+  gameOver = false;
+
+  document.getElementById("score").textContent = "Score: 0";
+
+  placeFood();
+  draw();
+  timer = setInterval(update, 130);
+}
+
+function changeDirection(d) {
+  if (!playing || paused || gameOver) return;
+
+  const opposite = {
+    UP:"DOWN",
+    DOWN:"UP",
+    LEFT:"RIGHT",
+    RIGHT:"LEFT"
+  };
+
+  if (d !== opposite[direction]) {
+    nextDirection = d;
+  }
+}
+
+function pauseGame() {
+  if (!playing || gameOver) return;
+
+  paused = !paused;
+
+  if (paused) {
+    clearInterval(timer);
+    drawMessage("PAUSED");
+  } else {
+    timer = setInterval(update, 130);
+  }
+}
+
+function update() {
+  direction = nextDirection;
+
+  let head = {...snake[0]};
+
+  if (direction==="UP") head.y--;
+  if (direction==="DOWN") head.y++;
+  if (direction==="LEFT") head.x--;
+  if (direction==="RIGHT") head.x++;
+
+  const eating = head.x===food.x && head.y===food.y;
+
+  if (
+    head.x<0 || head.x>=cells ||
+    head.y<0 || head.y>=cells ||
+    snake.slice(0,eating ? snake.length : -1)
+      .some(p=>p.x===head.x && p.y===head.y)
+  ) {
+    endGame();
+    return;
+  }
+
+  snake.unshift(head);
+
+  if (eating) {
+    score += 10;
+    document.getElementById("score").textContent =
+      "Score: " + score;
+
+    if (snake.length === cells*cells) {
+      endGame("YOU WIN!");
+      return;
+    }
+
+    placeFood();
+  } else {
+    snake.pop();
+  }
+
+  draw();
+}
+
+function draw() {
+  ctx.fillStyle = "#F0D9B5";
+  ctx.fillRect(0,0,400,400);
+
+  // Subtle grid
+  ctx.strokeStyle = "rgba(118,90,59,0.10)";
+  for(let i=0;i<=400;i+=20) {
+    ctx.beginPath();
+    ctx.moveTo(i,0);
+    ctx.lineTo(i,400);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0,i);
+    ctx.lineTo(400,i);
+    ctx.stroke();
+  }
+
+  // Food
+  ctx.fillStyle = "#A8875B";
+  ctx.beginPath();
+  ctx.arc(
+    food.x*size+10,
+    food.y*size+10,
+    8,0,Math.PI*2
+  );
+  ctx.fill();
+
+  // Snake
+  snake.forEach((p,i)=>{
+    ctx.fillStyle = i===0 ? "#111111" : "#292929";
+    ctx.beginPath();
+    ctx.roundRect(
+      p.x*size+1,
+      p.y*size+1,
+      size-2,
+      size-2,
+      5
+    );
+    ctx.fill();
+  });
+
+  // Eyes
+  const head = snake[0];
+  ctx.fillStyle = "white";
+  let eyes = [
+    [6,6],[14,6]
+  ];
+
+  if(direction==="UP") eyes=[[6,6],[14,6]];
+  if(direction==="DOWN") eyes=[[6,14],[14,14]];
+  if(direction==="LEFT") eyes=[[6,6],[6,14]];
+  if(direction==="RIGHT") eyes=[[14,6],[14,14]];
+
+  eyes.forEach(e=>{
+    ctx.beginPath();
+    ctx.arc(
+      head.x*size+e[0],
+      head.y*size+e[1],
+      2,0,Math.PI*2
+    );
+    ctx.fill();
+  });
+}
+
+function drawMessage(message) {
+  draw();
+  ctx.fillStyle = "rgba(0,0,0,0.65)";
+  ctx.fillRect(0,155,400,90);
+  ctx.fillStyle = "white";
+  ctx.textAlign = "center";
+  ctx.font = "bold 30px Arial";
+  ctx.fillText(message,200,210);
+}
+
+function endGame(message="GAME OVER") {
+  clearInterval(timer);
+  playing = false;
+  gameOver = true;
+  drawMessage(message);
+  ctx.font = "17px Arial";
+  ctx.fillText("Final Score: "+score,200,235);
+}
+
+// Keyboard controls
+document.addEventListener("keydown",e=>{
+  const keys = {
+    ArrowUp:"UP",
+    ArrowDown:"DOWN",
+    ArrowLeft:"LEFT",
+    ArrowRight:"RIGHT"
+  };
+
+  if(keys[e.key]) {
+    e.preventDefault();
+    changeDirection(keys[e.key]);
+  }
+});
+
+// Swipe controls
+let touchStartX=0;
+let touchStartY=0;
+
+canvas.addEventListener("pointerdown",e=>{
+  touchStartX=e.clientX;
+  touchStartY=e.clientY;
+});
+
+canvas.addEventListener("pointerup",e=>{
+  let dx=e.clientX-touchStartX;
+  let dy=e.clientY-touchStartY;
+
+  if(Math.max(Math.abs(dx),Math.abs(dy))<20) return;
+
+  if(Math.abs(dx)>Math.abs(dy)) {
+    changeDirection(dx>0?"RIGHT":"LEFT");
+  } else {
+    changeDirection(dy>0?"DOWN":"UP");
+  }
+});
+
+// Initial screen
+snake = [
+  {x:10,y:10},
+  {x:9,y:10},
+  {x:8,y:10}
+];
+food = {x:14,y:10};
+direction = "RIGHT";
+nextDirection = "RIGHT";
+drawMessage("ROBIN SOKHAL");
+</script>
+
+</body>
+</html>
