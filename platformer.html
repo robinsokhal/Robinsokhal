@@ -5,191 +5,444 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Robin Sokhal - Adventure</title>
+
 <style>
 *{box-sizing:border-box}
+
 body{
-  margin:0;background:#8BC9E8;color:#765A3B;
-  font-family:Arial,sans-serif;text-align:center;
-  overflow:hidden
+  margin:0;
+  background:#8BC9E8;
+  color:#765A3B;
+  font-family:Arial,sans-serif;
+  text-align:center;
+  overflow:hidden;
+  user-select:none;
 }
-h1{margin:12px 0 4px;font-size:25px}
-#info{font-weight:bold;margin:8px}
+
+h1{
+  margin:12px 0 5px;
+  font-size:26px;
+  letter-spacing:2px;
+}
+
+#info{
+  font-weight:bold;
+  font-size:18px;
+  margin:8px;
+}
+
 canvas{
-  display:block;margin:10px auto;
-  width:min(96vw,800px);height:auto;
-  background:#BCE5F5;border:5px solid #765A3B;
-  border-radius:14px;touch-action:none
+  display:block;
+  margin:10px auto;
+  width:min(96vw,800px);
+  height:auto;
+  background:#80B9E8;
+  border:5px solid #765A3B;
+  border-radius:14px;
+  touch-action:none;
 }
-.controls{display:flex;justify-content:center;gap:18px}
+
+.controls{
+  display:flex;
+  justify-content:center;
+  gap:18px;
+  margin:12px;
+}
+
 button{
-  background:#A8875B;color:white;border:0;
-  border-radius:12px;padding:14px 24px;
-  font-size:20px;font-weight:bold
+  background:#A8875B;
+  color:white;
+  border:3px solid #765A3B;
+  border-radius:12px;
+  padding:14px 25px;
+  font-size:21px;
+  font-weight:bold;
+  touch-action:none;
+}
+
+button:active{
+  background:#765A3B;
+}
+
+#message{
+  font-weight:bold;
+  font-size:17px;
 }
 </style>
 </head>
+
 <body>
+
 <h1>ROBIN SOKHAL</h1>
-<div id="info">⭐ Coins: <span id="score">0</span></div>
+
+<div id="info">
+⭐ Coins: <span id="score">0</span>
+</div>
+
 <canvas id="game" width="800" height="450"></canvas>
+
 <div class="controls">
 <button id="left">⬅️</button>
 <button id="jump">⬆️ JUMP</button>
 <button id="right">➡️</button>
 </div>
-<p>Collect coins and reach the finish flag!</p>
+
+<p id="message">Collect coins and reach the finish flag!</p>
 
 <script>
+
 const canvas=document.getElementById("game");
 const ctx=canvas.getContext("2d");
-const scoreText=document.getElementById("score");
 
+const scoreText=document.getElementById("score");
+const message=document.getElementById("message");
+
+// ROBIN AVATAR
 const avatar=new Image();
+
 avatar.src="9AD2C14F-D873-41B6-9B0C-0BB6CDDCE5CE.png";
 
-let player={x:60,y:300,w:48,h:70,vx:0,vy:0,onGround:false};
-let score=0,won=false;
-let left=false,right=false;
+// Player
+let player={
+  x:60,
+  y:300,
+  w:48,
+  h:90,
+  vx:0,
+  vy:0,
+  onGround:false
+};
 
-const platforms=[
-{x:0,y:390,w:800,h:60},
-{x:170,y:320,w:130,h:18},
-{x:370,y:260,w:130,h:18},
-{x:570,y:200,w:140,h:18}
-];
+let score=0;
+let won=false;
 
-const coins=[
-{x:220,y:280,taken:false},
-{x:420,y:220,taken:false},
-{x:630,y:160,taken:false}
-];
-
-function draw(){
-ctx.clearRect(0,0,800,450);
-
-// Sky decorations
-ctx.fillStyle="#FFFFFF";
-ctx.beginPath();ctx.arc(120,75,25,0,Math.PI*2);ctx.fill();
-ctx.beginPath();ctx.arc(145,75,19,0,Math.PI*2);ctx.fill();
-ctx.beginPath();ctx.arc(600,90,24,0,Math.PI*2);ctx.fill();
+let left=false;
+let right=false;
 
 // Platforms
-platforms.forEach(p=>{
-ctx.fillStyle="#A8875B";
-ctx.fillRect(p.x,p.y,p.w,p.h);
-ctx.fillStyle="#765A3B";
-ctx.fillRect(p.x,p.y,p.w,5);
-});
+const platforms=[
+  {x:0,y:390,w:800,h:60},
+  {x:170,y:320,w:130,h:18},
+  {x:370,y:260,w:130,h:18},
+  {x:570,y:200,w:140,h:18}
+];
 
 // Coins
-coins.forEach(c=>{
-if(!c.taken){
-ctx.fillStyle="#FFD34E";
-ctx.beginPath();ctx.arc(c.x,c.y,11,0,Math.PI*2);ctx.fill();
-ctx.strokeStyle="#B98522";ctx.lineWidth=3;ctx.stroke();
-}
-});
+const coins=[
+  {x:220,y:280,taken:false},
+  {x:420,y:220,taken:false},
+  {x:630,y:160,taken:false}
+];
 
-// Finish flag
-ctx.fillStyle="#765A3B";
-ctx.fillRect(755,115,5,85);
-ctx.fillStyle="#F0D9B5";
-ctx.fillRect(760,115,30,22);
+// Draw background
+function drawBackground(){
 
-// Player image
-if(avatar.complete && avatar.naturalWidth>0){
-ctx.drawImage(avatar,player.x,player.y,player.w,player.h);
-}else{
-ctx.fillStyle="#765A3B";
-ctx.fillRect(player.x,player.y,player.w,player.h);
-}
+  ctx.fillStyle="#80B9E8";
+  ctx.fillRect(0,0,800,450);
 
-if(won){
-ctx.fillStyle="#765A3B";
-ctx.font="bold 38px Arial";
-ctx.fillText("YOU WIN!",300,180);
-}
+  // Clouds
+  ctx.fillStyle="#FFFFFF";
+
+  function cloud(x,y){
+    ctx.beginPath();
+    ctx.arc(x,y,20,0,Math.PI*2);
+    ctx.arc(x+22,y-10,25,0,Math.PI*2);
+    ctx.arc(x+48,y,20,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  cloud(120,75);
+  cloud(600,90);
 }
 
-function update(){
-if(won)return;
+// Draw platforms
+function drawPlatforms(){
 
-player.vx=0;
-if(left)player.vx=-4;
-if(right)player.vx=4;
+  platforms.forEach(p=>{
 
-player.x+=player.vx;
-player.x=Math.max(0,Math.min(752,player.x));
+    ctx.fillStyle="#A8875B";
+    ctx.fillRect(p.x,p.y,p.w,p.h);
 
-player.vy+=0.55;
-let oldY=player.y;
-player.y+=player.vy;
-player.onGround=false;
+    ctx.fillStyle="#765A3B";
+    ctx.fillRect(p.x,p.y,p.w,5);
 
-platforms.forEach(p=>{
-if(player.x+player.w>p.x &&
-player.x<p.x+p.w &&
-oldY+player.h<=p.y &&
-player.y+player.h>=p.y &&
-player.vy>=0){
-player.y=p.y-player.h;
-player.vy=0;
-player.onGround=true;
-}
-});
-
-coins.forEach(c=>{
-if(!c.taken &&
-Math.abs((player.x+24)-c.x)<25 &&
-Math.abs((player.y+30)-c.y)<30){
-c.taken=true;
-score++;
-scoreText.textContent=score;
-}
-});
-
-if(player.y>450){
-player.x=60;player.y=300;player.vy=0;
+  });
 }
 
-if(player.x>735 && player.y<220)won=true;
-draw();
-requestAnimationFrame(update);
+// Draw coins
+function drawCoins(){
+
+  coins.forEach(c=>{
+
+    if(!c.taken){
+
+      ctx.fillStyle="#FFD34E";
+
+      ctx.beginPath();
+      ctx.arc(c.x,c.y,11,0,Math.PI*2);
+      ctx.fill();
+
+      ctx.strokeStyle="#B98522";
+      ctx.lineWidth=3;
+      ctx.stroke();
+
+    }
+
+  });
 }
 
+// Draw finish flag
+function drawFlag(){
+
+  ctx.fillStyle="#765A3B";
+  ctx.fillRect(755,115,5,85);
+
+  ctx.fillStyle="#F0D9B5";
+
+  ctx.beginPath();
+  ctx.moveTo(760,115);
+  ctx.lineTo(790,125);
+  ctx.lineTo(760,140);
+  ctx.fill();
+
+}
+
+// Draw Robin
+function drawPlayer(){
+
+  if(avatar.complete && avatar.naturalWidth>0){
+
+    // Crop the first standing Robin sprite
+    ctx.drawImage(
+      avatar,
+      690,40,110,215,
+      player.x,player.y,player.w,player.h
+    );
+
+  }else{
+
+    // Temporary loading indicator
+    ctx.fillStyle="#765A3B";
+    ctx.fillRect(
+      player.x+12,
+      player.y+10,
+      25,
+      65
+    );
+
+  }
+
+}
+
+// Draw everything
+function draw(){
+
+  drawBackground();
+  drawPlatforms();
+  drawCoins();
+  drawFlag();
+  drawPlayer();
+
+  if(won){
+
+    ctx.fillStyle="#765A3B";
+    ctx.font="bold 42px Arial";
+    ctx.textAlign="center";
+    ctx.fillText("YOU WIN!",400,180);
+
+    ctx.font="20px Arial";
+    ctx.fillText("Amazing adventure, Robin!",400,220);
+
+    ctx.textAlign="left";
+
+  }
+
+}
+
+// Jump
 function jump(){
-if(player.onGround){
-player.vy=-12;
-player.onGround=false;
-}
+
+  if(player.onGround && !won){
+
+    player.vy=-12;
+    player.onGround=false;
+
+  }
+
 }
 
-function hold(button,which){
-button.addEventListener("pointerdown",e=>{
-e.preventDefault();which(true);
+// Update game
+function update(){
+
+  if(won){
+    draw();
+    return;
+  }
+
+  // Movement
+  player.vx=0;
+
+  if(left) player.vx=-4;
+  if(right) player.vx=4;
+
+  player.x+=player.vx;
+
+  player.x=Math.max(
+    0,
+    Math.min(752,player.x)
+  );
+
+  // Gravity
+  let oldY=player.y;
+
+  player.vy+=0.55;
+  player.y+=player.vy;
+
+  player.onGround=false;
+
+  // Platform collision
+  platforms.forEach(p=>{
+
+    if(
+      player.x+player.w>p.x &&
+      player.x<p.x+p.w &&
+      oldY+player.h<=p.y &&
+      player.y+player.h>=p.y &&
+      player.vy>=0
+    ){
+
+      player.y=p.y-player.h;
+      player.vy=0;
+      player.onGround=true;
+
+    }
+
+  });
+
+  // Collect coins
+  coins.forEach(c=>{
+
+    if(
+      !c.taken &&
+      Math.abs(player.x+24-c.x)<25 &&
+      Math.abs(player.y+45-c.y)<35
+    ){
+
+      c.taken=true;
+      score++;
+
+      scoreText.textContent=score;
+
+    }
+
+  });
+
+  // Falling reset
+  if(player.y>450){
+
+    player.x=60;
+    player.y=300;
+    player.vy=0;
+
+  }
+
+  // Win condition
+  if(player.x>735 && player.y<220){
+
+    won=true;
+    message.textContent="🏆 Adventure completed!";
+
+  }
+
+  draw();
+
+  requestAnimationFrame(update);
+
+}
+
+// Touch controls
+function hold(button,callback){
+
+  button.addEventListener("pointerdown",e=>{
+    e.preventDefault();
+    callback(true);
+  });
+
+  button.addEventListener("pointerup",()=>{
+    callback(false);
+  });
+
+  button.addEventListener("pointerleave",()=>{
+    callback(false);
+  });
+
+  button.addEventListener("pointercancel",()=>{
+    callback(false);
+  });
+
+}
+
+hold(
+  document.getElementById("left"),
+  v=>left=v
+);
+
+hold(
+  document.getElementById("right"),
+  v=>right=v
+);
+
+document.getElementById("jump")
+.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  jump();
 });
-button.addEventListener("pointerup",()=>which(false));
-button.addEventListener("pointerleave",()=>which(false));
-button.addEventListener("pointercancel",()=>which(false));
-}
 
-hold(document.getElementById("left"),v=>left=v);
-hold(document.getElementById("right"),v=>right=v);
-document.getElementById("jump").addEventListener("pointerdown",jump);
-
+// Keyboard controls
 document.addEventListener("keydown",e=>{
-if(e.key==="ArrowLeft"||e.key==="a")left=true;
-if(e.key==="ArrowRight"||e.key==="d")right=true;
-if(e.key==="ArrowUp"||e.key===" ")jump();
+
+  if(e.key==="ArrowLeft" || e.key==="a"){
+    left=true;
+  }
+
+  if(e.key==="ArrowRight" || e.key==="d"){
+    right=true;
+  }
+
+  if(e.key==="ArrowUp" || e.key===" "){
+    jump();
+  }
+
 });
+
 document.addEventListener("keyup",e=>{
-if(e.key==="ArrowLeft"||e.key==="a")left=false;
-if(e.key==="ArrowRight"||e.key==="d")right=false;
+
+  if(e.key==="ArrowLeft" || e.key==="a"){
+    left=false;
+  }
+
+  if(e.key==="ArrowRight" || e.key==="d"){
+    right=false;
+  }
+
 });
+
+// Start game
+avatar.onload=()=>{
+  draw();
+};
+
+avatar.onerror=()=>{
+  message.textContent="Avatar image could not load.";
+};
 
 draw();
 requestAnimationFrame(update);
+
 </script>
+
 </body>
 </html>
+
+
 
