@@ -1,0 +1,187 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robin Sokhal | Tic Tac Toe</title>
+
+<style>
+* { box-sizing:border-box; }
+
+body {
+  margin:0;
+  background:#8BC9E8;
+  font-family:Arial,sans-serif;
+  text-align:center;
+  color:#111;
+}
+
+header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:18px;
+}
+
+h1 { font-size:23px; margin:0; }
+
+.name {
+  font-size:14px;
+  font-weight:bold;
+  letter-spacing:1px;
+}
+
+#status {
+  font-size:22px;
+  font-weight:bold;
+  margin:25px 0;
+}
+
+.board {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+  width:min(88vw,360px);
+  margin:20px auto;
+}
+
+.cell {
+  aspect-ratio:1;
+  background:#F0D9B5;
+  border:3px solid #765A3B;
+  border-radius:12px;
+  font-size:65px;
+  font-weight:bold;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  cursor:pointer;
+}
+
+.cell.x { color:#111111; }
+.cell.o { color:#A8875B; }
+
+button {
+  background:#A8875B;
+  color:white;
+  border:2px solid #765A3B;
+  padding:14px 25px;
+  border-radius:10px;
+  font-size:17px;
+  font-weight:bold;
+  margin:10px;
+}
+
+.score {
+  display:flex;
+  justify-content:center;
+  gap:35px;
+  font-size:17px;
+  font-weight:bold;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>TIC TAC TOE</h1>
+  <div class="name">ROBIN SOKHAL</div>
+</header>
+
+<div id="status">X's Turn</div>
+
+<div class="score">
+  <div>X Wins: <span id="xscore">0</span></div>
+  <div>O Wins: <span id="oscore">0</span></div>
+</div>
+
+<div class="board" id="board">
+  <div class="cell" data-i="0"></div>
+  <div class="cell" data-i="1"></div>
+  <div class="cell" data-i="2"></div>
+  <div class="cell" data-i="3"></div>
+  <div class="cell" data-i="4"></div>
+  <div class="cell" data-i="5"></div>
+  <div class="cell" data-i="6"></div>
+  <div class="cell" data-i="7"></div>
+  <div class="cell" data-i="8"></div>
+</div>
+
+<button onclick="restart()">RESTART</button>
+
+<p>Two players · One board · One winner</p>
+<p>© Robin Sokhal</p>
+
+<script>
+let cells = Array(9).fill("");
+let turn = "X";
+let finished = false;
+let xscore = 0;
+let oscore = 0;
+
+const board = document.getElementById("board");
+const statusText = document.getElementById("status");
+
+const wins = [
+[0,1,2],[3,4,5],[6,7,8],
+[0,3,6],[1,4,7],[2,5,8],
+[0,4,8],[2,4,6]
+];
+
+board.addEventListener("click",function(e) {
+  const cell = e.target.closest(".cell");
+  if(!cell || finished) return;
+
+  const i = Number(cell.dataset.i);
+
+  if(cells[i] !== "") return;
+
+  cells[i] = turn;
+  cell.textContent = turn;
+  cell.classList.add(turn.toLowerCase());
+
+  let winner = wins.some(combo =>
+    combo.every(index => cells[index] === turn)
+  );
+
+  if(winner) {
+    statusText.textContent = turn + " WINS! 🎉";
+    if(turn === "X") {
+      xscore++;
+      document.getElementById("xscore").textContent = xscore;
+    } else {
+      oscore++;
+      document.getElementById("oscore").textContent = oscore;
+    }
+    finished = true;
+    return;
+  }
+
+  if(cells.every(c => c !== "")) {
+    statusText.textContent = "IT'S A DRAW!";
+    finished = true;
+    return;
+  }
+
+  turn = turn === "X" ? "O" : "X";
+  statusText.textContent = turn + "'s Turn";
+});
+
+function restart() {
+  cells = Array(9).fill("");
+  turn = "X";
+  finished = false;
+
+  document.querySelectorAll(".cell").forEach(cell => {
+    cell.textContent = "";
+    cell.classList.remove("x","o");
+  });
+
+  statusText.textContent = "X's Turn";
+}
+</script>
+
+</body>
+</html>
