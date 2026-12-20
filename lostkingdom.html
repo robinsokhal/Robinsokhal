@@ -1,0 +1,433 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Four: Lost Kingdom</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;background:#10182c;color:#f5e5b8;
+  font-family:Georgia,serif;text-align:center;
+  overflow:hidden
+}
+h1{font-size:25px;margin:12px 0 4px;color:#e8c879}
+#info{font-size:13px;margin-bottom:8px}
+canvas{
+  display:block;margin:auto;width:min(96vw,900px);
+  height:auto;max-height:65vh;
+  background:#78b9ed;border:4px solid #b68a42;
+  border-radius:10px;image-rendering:pixelated
+}
+#controls{
+  display:flex;justify-content:center;flex-wrap:wrap;
+  gap:9px;margin:12px auto;max-width:600px
+}
+button{
+  background:#44321f;color:#ffe5a5;border:2px solid #bd9147;
+  border-radius:10px;padding:12px 16px;font-size:16px;
+  font-weight:bold;touch-action:none
+}
+button:active{background:#80602f}
+#switch{background:#684b83}
+</style>
+</head>
+<body>
+
+<h1>THE FOUR: LOST KINGDOM</h1>
+<div id="info">Character: <span id="who">Robin</span> · Coins: <span id="coins">0</span></div>
+
+<canvas id="game" width="900" height="480"></canvas>
+
+<div id="controls">
+  <button id="left">◀</button>
+  <button id="right">▶</button>
+  <button id="jump">JUMP ⬆</button>
+  <button id="run">RUN</button>
+  <button id="crouch">CROUCH</button>
+  <button id="switch">SWITCH 🔄</button>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+const files=[
+ "158A51E5-EC56-4383-86B0-970F93850673.png",
+ "356763EC-500A-40EF-97D7-ACB0E546E853.png",
+ "D934B5DD-903F-4333-B754-CB333D9F6A02.png",
+ "8682708D-4758-42B2-93C5-51B98E376989.png"
+];
+
+const names=["Robin","Tanu","Prethi","Jashu"];
+const images=[];
+const sprites=[];
+
+let loaded=0;
+let ready=false;
+
+const bands={
+ idle:[20,260],
+ walk:[260,490],
+ run:[490,720],
+ jump:[720,1020],
+ crouch:[1020,1240]
+};
+
+const centers={
+ idle:[745,895],
+ walk:[745,895,1045,1195],
+ run:[745,895,1045,1195],
+ jump:[745,895,1045,1195],
+ crouch:[805]
+};
+
+// Load all four character sheets.
+files.forEach((file,index)=>{
+ const img=new Image();
+ img.onload=()=>{
+   images[index]=img;
+   loaded++;
+   if(loaded===4){
+     prepareSprites();
+     ready=true;
+   }
+ };
+ img.onerror=()=>{
+   alert("Could not load "+file+". Check that the filename is correct.");
+ };
+ img.src=file;
+});
+
+// Crop the individual animation frames and remove
+// the blue background from each frame.
+function makeFrame(img,cx,band){
+ const [top,bottom]=band;
+ const w=150,h=bottom-top;
+ const temp=document.createElement("canvas");
+ temp.width=w;temp.height=h;
+ const t=temp.getContext("2d",{willReadFrequently:true});
+
+ t.drawImage(img,cx-w/2,top,w,h,0,0,w,h);
+
+ const data=t.getImageData(0,0,w,h);
+ const p=data.data;
+ let minX=w,minY=h,maxX=0,maxY=0;
+
+ for(let y=0;y<h;y++){
+   for(let x=0;x<w;x++){
+     const i=(y*w+x)*4;
+     const r=p[i],g=p[i+1],b=p[i+2];
+
+     // Remove the flat blue sky background.
+     if(r<165 && g>125 && b>165 && b>g){
+       p[i+3]=0;
+     }else if(p[i+3]>0){
+       minX=Math.min(minX,x);
+       minY=Math.min(minY,y);
+       maxX=Math.max(maxX,x);
+       maxY=Math.max(maxY,y);
+     }
+   }
+ }
+
+ t.putImageData(data,0,0);
+
+ if(maxX<=minX || maxY<=minY) return temp;
+
+ const out=document.createElement("canvas");
+ out.width=maxX-minX+1;
+ out.height=maxY-minY+1;
+ out.getContext("2d").drawImage(
+   temp,minX,minY,out.width,out.height,
+   0,0,out.width,out.height
+ );
+ return out;
+}
+
+function prepareSprites(){
+ for(let c=0;c<4;c++){
+   sprites[c]={};
+   for(const state of Object.keys(bands)){
+     sprites[c][state]=centers[state].map(x=>
+       makeFrame(images[c],x,bands[state])
+     );
+   }
+ }
+}
+
+let current=0;
+let coins=0;
+let camera=0;
+
+const player={
+ x:80,y:300,w:48,h:76,
+ vx:0,vy:0,onGround:false,
+ facing:1,frame:0,animTime:0
+};
+
+const platforms=[
+ {x:0,y:410,w:420,h:70},
+ {x:470,y:370,w:230,h:110},
+ {x:760,y:320,w:230,h:160},
+ {x:1080,y:390,w:260,h:90},
+ {x:1420,y:340,w:250,h:140},
+ {x:1750,y:410,w:500,h:70}
+];
+
+const treasures=[
+ {x:300,y:365,taken:false},
+ {x:590,y:325,taken:false},
+ {x:900,y:275,taken:false},
+ {x:1200,y:345,taken:false},
+ {x:1530,y:295,taken:false},
+ {x:1900,y:365,taken:false}
+];
+
+const keys={};
+const touch={left:false,right:false,run:false,crouch:false};
+
+function bindHold(id,key){
+ const el=document.getElementById(id);
+ el.addEventListener("pointerdown",e=>{
+   e.preventDefault();touch[key]=true;
+ });
+ ["pointerup","pointerleave","pointercancel"].forEach(ev=>
+   el.addEventListener(ev,e=>{
+     touch[key]=false;
+   })
+ );
+}
+
+bindHold("left","left");
+bindHold("right","right");
+bindHold("run","run");
+bindHold("crouch","crouch");
+
+document.getElementById("jump").addEventListener("pointerdown",e=>{
+ e.preventDefault();
+ if(player.onGround){
+   player.vy=-12;
+   player.onGround=false;
+ }
+});
+
+document.getElementById("switch").addEventListener("click",()=>{
+ current=(current+1)%4;
+ document.getElementById("who").textContent=names[current];
+ player.frame=0;
+});
+
+window.addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+ if(e.key===" "||e.key==="ArrowUp"){
+   e.preventDefault();
+   if(player.onGround){
+     player.vy=-12;
+     player.onGround=false;
+   }
+ }
+ if(e.key.toLowerCase()==="c"){
+   current=(current+1)%4;
+   document.getElementById("who").textContent=names[current];
+ }
+});
+
+window.addEventListener("keyup",e=>{
+ keys[e.key.toLowerCase()]=false;
+});
+
+function update(){
+ if(!ready)return;
+
+ const left=keys.arrowleft||keys.a||touch.left;
+ const right=keys.arrowright||keys.d||touch.right;
+ const running=keys.shift||touch.run;
+ const crouching=keys.arrowdown||keys.s||touch.crouch;
+
+ const speed=running?5:3;
+
+ player.vx=0;
+ if(left){player.vx=-speed;player.facing=-1}
+ if(right){player.vx=speed;player.facing=1}
+
+ if(crouching && player.onGround) player.vx=0;
+
+ player.x+=player.vx;
+ player.x=Math.max(0,Math.min(2100,player.x));
+
+ player.vy+=0.55;
+ player.y+=player.vy;
+ player.onGround=false;
+
+ for(const p of platforms){
+   const wasAbove=player.y+player.h-player.vy<=p.y;
+   const overlaps=player.x+player.w>p.x &&
+                  player.x<p.x+p.w;
+   if(overlaps && player.vy>=0 &&
+      player.y+player.h>=p.y && wasAbove){
+     player.y=p.y-player.h;
+     player.vy=0;
+     player.onGround=true;
+   }
+ }
+
+ if(player.y>600){
+   player.x=80;player.y=300;player.vy=0;
+ }
+
+ for(const t of treasures){
+   if(!t.taken &&
+      Math.abs(player.x+player.w/2-t.x)<30 &&
+      Math.abs(player.y+player.h/2-t.y)<45){
+     t.taken=true;
+     coins++;
+     document.getElementById("coins").textContent=coins;
+   }
+ }
+
+ camera=Math.max(0,Math.min(1300,player.x-300));
+
+ let state="idle";
+ if(!player.onGround)state="jump";
+ else if(crouching)state="crouch";
+ else if(Math.abs(player.vx)>0)state=running?"run":"walk";
+
+ player.animTime++;
+ if(player.animTime> (state==="run"?5:state==="walk"?9:12)){
+   player.animTime=0;
+   player.frame++;
+ }
+ const frames=sprites[current][state];
+ if(player.frame>=frames.length)player.frame=0;
+
+ player.state=state;
+}
+
+function draw(){
+ ctx.clearRect(0,0,900,480);
+
+ // Sky and scenery
+ const sky=ctx.createLinearGradient(0,0,0,480);
+ sky.addColorStop(0,"#77b9ee");
+ sky.addColorStop(1,"#d5edff");
+ ctx.fillStyle=sky;
+ ctx.fillRect(0,0,900,480);
+
+ ctx.fillStyle="#ffffff";
+ for(let i=0;i<7;i++){
+   const x=((i*220-camera*.25)%1100+1100)%1100;
+   ctx.beginPath();
+   ctx.arc(x,75+(i%3)*35,22,0,Math.PI*2);
+   ctx.arc(x+25,65+(i%3)*35,30,0,Math.PI*2);
+   ctx.arc(x+55,78+(i%3)*35,22,0,Math.PI*2);
+   ctx.fill();
+ }
+
+ // Distant mountains
+ ctx.fillStyle="#7d9e9a";
+ for(let i=0;i<8;i++){
+   let x=i*180-camera*.4;
+   ctx.beginPath();
+   ctx.moveTo(x,410);
+   ctx.lineTo(x+90,230);
+   ctx.lineTo(x+180,410);
+   ctx.fill();
+ }
+
+ // Ground platforms
+ for(const p of platforms){
+   const x=p.x-camera;
+   ctx.fillStyle="#543c2b";
+   ctx.fillRect(x,p.y,p.w,p.h);
+   ctx.fillStyle="#4c8c45";
+   ctx.fillRect(x,p.y,p.w,12);
+   ctx.fillStyle="#9b7445";
+   for(let j=12;j<p.w;j+=40){
+     ctx.fillRect(x+j,p.y+25,20,5);
+   }
+ }
+
+ // Coins
+ for(const t of treasures){
+   if(t.taken)continue;
+   const x=t.x-camera;
+   ctx.fillStyle="#ffdf43";
+   ctx.beginPath();
+   ctx.arc(x,t.y,10,0,Math.PI*2);
+   ctx.fill();
+   ctx.strokeStyle="#b57a16";
+   ctx.lineWidth=3;
+   ctx.stroke();
+ }
+
+ // Castle at the end
+ const castleX=2050-camera;
+ ctx.fillStyle="#51445f";
+ ctx.fillRect(castleX,235,150,175);
+ ctx.fillRect(castleX+25,190,35,45);
+ ctx.fillRect(castleX+90,190,35,45);
+ ctx.fillStyle="#d5b66a";
+ ctx.fillRect(castleX+60,340,35,70);
+ ctx.fillStyle="#c4a0d9";
+ ctx.beginPath();
+ ctx.moveTo(castleX+25,190);
+ ctx.lineTo(castleX+42,155);
+ ctx.lineTo(castleX+60,190);
+ ctx.fill();
+ ctx.beginPath();
+ ctx.moveTo(castleX+90,190);
+ ctx.lineTo(castleX+108,155);
+ ctx.lineTo(castleX+125,190);
+ ctx.fill();
+
+ // Player animation
+ if(ready){
+   const frames=sprites[current][player.state];
+   const frame=frames[player.frame]||frames[0];
+   if(frame){
+     const maxW=75,maxH=105;
+     const scale=Math.min(maxW/frame.width,maxH/frame.height);
+     const w=frame.width*scale;
+     const h=frame.height*scale;
+     const x=player.x-camera;
+     const y=player.y+player.h-h;
+
+     ctx.save();
+     if(player.facing<0){
+       ctx.translate(x+w,y);
+       ctx.scale(-1,1);
+       ctx.drawImage(frame,0,0,w,h);
+     }else{
+       ctx.drawImage(frame,x,y,w,h);
+     }
+     ctx.restore();
+   }
+ }
+
+ // HUD
+ ctx.fillStyle="#382b20";
+ ctx.fillRect(15,15,200,35);
+ ctx.fillStyle="#ffe8a7";
+ ctx.font="18px Georgia";
+ ctx.fillText(names[current]+"  |  "+coins+" coins",25,39);
+
+ if(player.x>2000){
+   ctx.fillStyle="#382b20";
+   ctx.fillRect(250,150,400,90);
+   ctx.fillStyle="#ffe6a1";
+   ctx.font="30px Georgia";
+   ctx.fillText("THE KINGDOM IS FOUND!",275,205);
+ }
+}
+
+function loop(){
+ update();
+ draw();
+ requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
