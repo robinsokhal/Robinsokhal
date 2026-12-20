@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#151326">
+<title>The Four: Battle Arena</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#151326;color:#f8e9c5;font-family:Georgia,serif;text-align:center;touch-action:pan-y}
+h1{font-size:clamp(21px,4vw,30px);margin:12px 0 3px;color:#f2ce7c}
+#sub{font:13px system-ui;margin:0 0 8px;color:#d8c8a8}
+canvas{display:block;width:min(96vw,960px);height:auto;margin:auto;border:3px solid #bd9252;border-radius:12px;background:#242344;image-rendering:pixelated;touch-action:none}
+#stats{display:flex;justify-content:center;gap:16px;flex-wrap:wrap;font:bold 14px system-ui;margin:8px}
+#controls{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px auto 16px;padding:0 8px;max-width:760px}
+button{border:2px solid #c69c58;border-radius:11px;background:#49351f;color:#ffe8b1;padding:12px 15px;font-weight:bold;font-size:15px;min-width:64px;touch-action:none}
+button:active{background:#856032}#attack{background:#853d4d}#special{background:#57417f}
+#help{font:12px system-ui;color:#c9bfdc;padding:0 12px 16px}
+</style>
+</head>
+<body>
+<h1>THE FOUR: BATTLE ARENA</h1>
+<div id="sub">Robin · Tanu · Prethi · Jashu — TEAM MODE</div>
+<div id="stats"><span>❤️ Team: <b id="hp">100</b>%</span><span>⭐ Score: <b id="score">0</b></span><span>Wave: <b id="wave">1</b></span></div>
+<canvas id="game" width="960" height="520"></canvas>
+<div id="controls">
+<button id="left">◀ LEFT</button><button id="right">RIGHT ▶</button>
+<button id="jump">JUMP ⬆</button><button id="attack">ATTACK ⚔</button>
+<button id="special">TEAM POWER ✨</button>
+</div>
+<div id="help">iPad: hold the buttons. Keyboard: ← → to move, Space to jump, Z to attack, X for team power. Defeat enemies together!</div>
+<script>
+const canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+const names=["Robin","Tanu","Prethi","Jashu"];
+const files=["158A51E5-EC56-4383-86B0-970F93850673.png","356763EC-500A-40EF-97D7-ACB0E546E853.png","D934B5DD-903F-4333-B754-C-B333D9F6A02.png","8682708D-4758-42B2-93C5-51B98E376989.png"];
+const idleRects=[[[701,46,89,208],[826,46,87,208]],[[700,49,90,204],[822,49,89,204]],[[692,46,98,210],[815,46,100,210]],[[691,43,95,212],[817,43,96,212]]];
+const runRects=[[[684,518,127,185],[834,519,116,184],[954,519,129,184],[1090,516,139,190]],[[685,517,123,186],[832,517,115,186],[956,517,127,186],[1092,517,133,186]],[[684,520,122,183],[836,521,112,182],[956,521,131,182],[1092,520,137,183]],[[679,517,122,185],[830,517,114,185],[954,517,127,185],[1090,517,131,185]]];
+const sheets=files.map(src=>{const im=new Image();im.src=src;return im});
+let loaded=0,ready=false;sheets.forEach(im=>{im.onload=()=>{loaded++;if(loaded===4)ready=true};im.onerror=()=>console.warn("Could not load sprite:",im.src)});
+const team=[];for(let i=0;i<4;i++)team.push({x:145+i*48,y:365,w:40,h:70,frame:0,clock:0});
+let leadX=240,vy=0,onGround=true,facing=1,teamHP=100,score=0,wave=1,attackTimer=0,specialTimer=0,hitFlash=0,gameOver=false;
+let enemies=[],keys={},touch={left:false,right:false},last=0,acc=0;const floor=445;
+function spawnWave(){const count=2+wave;for(let i=0;i<count;i++)enemies.push({x:690+i*70,y:floor-58,w:42,h:58,hp:2+Math.floor(wave/2),speed:.55+wave*.08,hit:0})}spawnWave();
+function bindHold(id,key){const el=document.getElementById(id);el.addEventListener("pointerdown",e=>{e.preventDefault();touch[key]=true});["pointerup","pointerleave","pointercancel"].forEach(ev=>el.addEventListener(ev,()=>touch[key]=false))}bindHold("left","left");bindHold("right","right");
+function jump(){if(onGround&&!gameOver){vy=-11.5;onGround=false}}
+function attack(){if(!gameOver&&attackTimer<=0){attackTimer=.32;const range=leadX+facing*105;for(const e of enemies){if(Math.abs(e.x-range)<115||Math.abs(e.x-leadX)<125){e.hp--;e.hit=.18;if(e.hp<=0){score+=100;document.getElementById("score").textContent=score}}}enemies=enemies.filter(e=>e.hp>0)}}
+function special(){if(!gameOver&&specialTimer<=0){specialTimer=5;for(const e of enemies){if(Math.abs(e.x-leadX)<360){e.hp-=3;e.hit=.35;if(e.hp<=0){score+=150;document.getElementById("score").textContent=score}}}enemies=enemies.filter(e=>e.hp>0);hitFlash=.22}}
+document.getElementById("jump").addEventListener("pointerdown",e=>{e.preventDefault();jump()});document.getElementById("attack").addEventListener("pointerdown",e=>{e.preventDefault();attack()});document.getElementById("special").addEventListener("pointerdown",e=>{e.preventDefault();special()});
+window.addEventListener("keydown",e=>{const k=e.key.toLowerCase();keys[k]=true;if(k===" "){e.preventDefault();jump()}if(k==="z")attack();if(k==="x")special()});window.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+function update(){if(gameOver)return;const left=keys.arrowleft||keys.a||touch.left,right=keys.arrowright||keys.d||touch.right;if(left){leadX-=3.1;facing=-1}if(right){leadX+=3.1;facing=1}leadX=Math.max(90,Math.min(550,leadX));vy+=.52;team[0].y+=vy;if(team[0].y>=floor-70){team[0].y=floor-70;vy=0;onGround=true}for(let i=0;i<4;i++){team[i].x=leadX-65+i*43;team[i].y=team[0].y+(i%2?5:0);team[i].clock+=1/60;if(team[i].clock>.13){team[i].clock=0;team[i].frame=(team[i].frame+1)%4}}attackTimer=Math.max(0,attackTimer-1/60);specialTimer=Math.max(0,specialTimer-1/60);hitFlash=Math.max(0,hitFlash-1/60);for(const e of enemies){e.x-=Math.sign(e.x-(leadX+25))*e.speed;e.hit=Math.max(0,e.hit-1/60);if(Math.abs(e.x-leadX)<65&&Math.random()<.025){teamHP=Math.max(0,teamHP-2);document.getElementById("hp").textContent=teamHP}}enemies=enemies.filter(e=>e.hp>0);if(teamHP<=0)gameOver=true;if(enemies.length===0){wave++;document.getElementById("wave").textContent=wave;spawnWave()}}
+function drawBackground(){const g=ctx.createLinearGradient(0,0,0,520);g.addColorStop(0,"#262b58");g.addColorStop(1,"#6a4161");ctx.fillStyle=g;ctx.fillRect(0,0,960,520);ctx.fillStyle="#f5dca1";ctx.beginPath();ctx.arc(800,85,34,0,Math.PI*2);ctx.fill();ctx.fillStyle="#343052";for(let i=0;i<7;i++){let x=i*155-20;ctx.fillRect(x,225-(i%3)*35,75,220);ctx.fillRect(x+18,190-(i%3)*35,12,40);ctx.fillRect(x+45,190-(i%3)*35,12,40)}ctx.fillStyle="#b98259";ctx.fillRect(0,floor,960,75);ctx.fillStyle="#e0b36c";ctx.fillRect(0,floor,960,9);for(let x=25;x<960;x+=65){ctx.fillStyle="#8a5b55";ctx.fillRect(x,floor+25,34,5)}for(const x of [80,880]){ctx.fillStyle="#e8a74f";ctx.beginPath();ctx.arc(x,245,12,0,Math.PI*2);ctx.fill();ctx.fillStyle="#ffe6a0";ctx.beginPath();ctx.arc(x,245,5,0,Math.PI*2);ctx.fill()}}
+function drawFighter(i){const p=team[i],im=sheets[i];let box;if(ready){box=runRects[i][p.frame%4];if(!keys.arrowleft&&!keys.arrowright&&!keys.a&&!keys.d&&!touch.left&&!touch.right)box=idleRects[i][Math.floor(performance.now()/450)%2]}const x=p.x,y=p.y;if(ready&&box){const [sx,sy,sw,sh]=box,h=83,w=sw*h/sh;ctx.save();if(facing<0){ctx.translate(x+20,0);ctx.scale(-1,1);ctx.drawImage(im,sx,sy,sw,sh,-w/2,y+70-h,w,h)}else ctx.drawImage(im,sx,sy,sw,sh,x+20-w/2,y+70-h,w,h);ctx.restore()}else{ctx.fillStyle=["#303c65","#70472e","#e4c9a2","#e9b9ca"][i];ctx.fillRect(x,y+8,35,60)}ctx.fillStyle="#fff2d1";ctx.font="12px system-ui";ctx.textAlign="center";ctx.fillText(names[i],x+20,y-2)}
+function draw(){drawBackground();ctx.textAlign="left";ctx.fillStyle="#fff0c8";ctx.font="bold 17px system-ui";ctx.fillText("WAVE "+wave,20,32);ctx.font="13px system-ui";ctx.fillText("TEAM POWER "+(specialTimer>0?specialTimer.toFixed(1)+"s":"READY"),20,53);for(const e of enemies){ctx.fillStyle=e.hit>0?"#ffd27a":"#a7a0b9";ctx.fillRect(e.x-20,e.y-58,40,58);ctx.fillStyle="#39304c";ctx.fillRect(e.x-13,e.y-42,7,7);ctx.fillRect(e.x+6,e.y-42,7,7);ctx.fillStyle="#e7a0a4";ctx.fillRect(e.x-19,e.y-66,38,5);ctx.fillStyle="#76d18a";ctx.fillRect(e.x-19,e.y-66,38*Math.max(0,e.hp/(2+Math.floor(wave/2))),5)}for(let i=0;i<4;i++)drawFighter(i);if(attackTimer>0){ctx.strokeStyle="#fff0a6";ctx.lineWidth=8;ctx.beginPath();ctx.arc(leadX+facing*35,team[0].y+30,55,-.9,.9);ctx.stroke()}if(hitFlash>0){ctx.fillStyle="rgba(255,245,180,.25)";ctx.fillRect(0,0,960,520)}if(gameOver){ctx.fillStyle="rgba(10,8,25,.8)";ctx.fillRect(0,0,960,520);ctx.fillStyle="#ffe2a1";ctx.textAlign="center";ctx.font="bold 42px Georgia";ctx.fillText("TEAM DEFEATED",480,235);ctx.font="20px Georgia";ctx.fillText("Refresh to try again",480,275)}}
+function loop(ts){const dt=Math.min((ts-last)/1000||0,.04);last=ts;acc+=dt;while(acc>=1/60){update();acc-=1/60}draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script>
+</body>
+</html>
