@@ -1,0 +1,217 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robin Sokhal | Car Racing</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#8BC9E8;
+ font-family:Arial;
+ text-align:center;
+ color:#171202;
+}
+header{
+ display:flex;
+ justify-content:space-between;
+ padding:18px;
+ font-weight:bold;
+}
+h1{margin:12px;font-size:27px}
+canvas{
+ background:#333;
+ border:5px solid white;
+ width:94vw;
+ max-width:400px;
+ height:auto;
+ touch-action:none;
+}
+.controls{
+ display:flex;
+ justify-content:center;
+ gap:45px;
+ margin:18px;
+}
+button{
+ background:#C49A6C;
+ border:0;
+ border-radius:12px;
+ padding:16px 28px;
+ font-size:22px;
+ font-weight:bold;
+ color:#171202;
+}
+#restart{background:orange}
+</style>
+</head>
+<body>
+
+<header>
+<span>ROBIN SOKHAL</span>
+<span>RACING</span>
+</header>
+
+<h1>🏎️ CAR RACING</h1>
+<p>Score: <span id="score">0</span></p>
+
+<canvas id="game" width="360" height="550"></canvas>
+
+<div class="controls">
+<button id="left">⬅️</button>
+<button id="right">➡️</button>
+</div>
+
+<button id="restart">START / RESTART</button>
+<p>Designed by Robin Sokhal</p>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const scoreText=document.getElementById("score");
+
+let car={x:155,y:455,w:48,h:75};
+let enemies=[];
+let score=0;
+let playing=false;
+let gameOver=false;
+let keys={left:false,right:false};
+let roadLine=0;
+let lastTime=0;
+let spawnTimer=0;
+
+function drawCar(x,y,color){
+ ctx.fillStyle=color;
+ ctx.fillRect(x+5,y+10,38,55);
+ ctx.fillStyle="#111";
+ ctx.fillRect(x+10,y+17,28,17);
+ ctx.fillStyle="#ddd";
+ ctx.fillRect(x+12,y+40,24,15);
+ ctx.fillStyle="#111";
+ ctx.fillRect(x,y+17,7,17);
+ ctx.fillRect(x+41,y+17,7,17);
+ ctx.fillRect(x,y+48,7,17);
+ ctx.fillRect(x+41,y+48,7,17);
+}
+
+function drawRoad(){
+ ctx.fillStyle="#333";
+ ctx.fillRect(0,0,360,550);
+
+ ctx.fillStyle="#C49A6C";
+ ctx.fillRect(0,0,35,550);
+ ctx.fillRect(325,0,35,550);
+
+ ctx.fillStyle="white";
+ ctx.fillRect(35,0,4,550);
+ ctx.fillRect(321,0,4,550);
+
+ ctx.fillStyle="#fff";
+ for(let y=-30;y<550;y+=100){
+   ctx.fillRect(118,y+roadLine,6,48);
+   ctx.fillRect(236,y+roadLine,6,48);
+ }
+}
+
+function draw(){
+ drawRoad();
+ enemies.forEach(e=>drawCar(e.x,e.y,"#C49A6C"));
+ drawCar(car.x,car.y,"#080808");
+
+ if(!playing){
+   ctx.fillStyle="white";
+   ctx.font="bold 25px Arial";
+   ctx.textAlign="center";
+   ctx.fillText(gameOver?"GAME OVER":"ROBIN RACING",180,250);
+   ctx.font="18px Arial";
+   ctx.fillText(gameOver?"Tap RESTART":"Press START to play",180,285);
+ }
+}
+
+function update(time){
+ if(!playing)return;
+
+ let dt=Math.min((time-lastTime)/16.67,2);
+ lastTime=time;
+
+ if(keys.left)car.x-=5*dt;
+ if(keys.right)car.x+=5*dt;
+
+ car.x=Math.max(42,Math.min(270,car.x));
+
+ roadLine=(roadLine+5*dt)%100;
+ spawnTimer+=dt;
+
+ if(spawnTimer>55){
+   enemies.push({
+     x:45+Math.floor(Math.random()*3)*105,
+     y:-85
+   });
+   spawnTimer=0;
+ }
+
+ enemies.forEach(e=>e.y+=5*dt);
+
+ enemies=enemies.filter(e=>{
+   if(e.y>560){
+     score++;
+     scoreText.textContent=score;
+     return false;
+   }
+
+   if(car.x<e.x+48 && car.x+48>e.x &&
+      car.y<e.y+75 && car.y+75>e.y){
+      playing=false;
+      gameOver=true;
+   }
+   return true;
+ });
+
+ draw();
+ if(playing)requestAnimationFrame(update);
+}
+
+function start(){
+ car.x=155;
+ enemies=[];
+ score=0;
+ spawnTimer=0;
+ scoreText.textContent=0;
+ gameOver=false;
+ playing=true;
+ lastTime=performance.now();
+ draw();
+ requestAnimationFrame(update);
+}
+
+function hold(id,direction){
+ const btn=document.getElementById(id);
+ btn.addEventListener("pointerdown",e=>{
+   e.preventDefault();
+   keys[direction]=true;
+ });
+ ["pointerup","pointerleave","pointercancel"].forEach(ev=>
+   btn.addEventListener(ev,()=>keys[direction]=false)
+ );
+}
+
+hold("left","left");
+hold("right","right");
+
+document.addEventListener("keydown",e=>{
+ if(e.key==="ArrowLeft")keys.left=true;
+ if(e.key==="ArrowRight")keys.right=true;
+});
+document.addEventListener("keyup",e=>{
+ if(e.key==="ArrowLeft")keys.left=false;
+ if(e.key==="ArrowRight")keys.right=false;
+});
+
+document.getElementById("restart").onclick=start;
+
+draw();
+</script>
+</body>
+</html>
