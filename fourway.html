@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#17142b"><title>Four-Way Showdown</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#17142b;color:#f7dfaa;text-align:center;font-family:Georgia,serif}h1{font-size:clamp(23px,5vw,34px);margin:14px 0 4px;color:#f3d18a}p{font:13px system-ui;color:#d7c9e5;margin:4px 8px 10px}canvas{width:min(96vw,960px);height:auto;border:3px solid #c49a58;border-radius:12px;display:block;margin:auto;touch-action:none}#score{font:bold 14px system-ui;margin:8px}#controls{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:12px auto;max-width:650px;padding:0 8px}button{background:#49351f;border:2px solid #d0a85e;border-radius:12px;color:#ffedc1;font-weight:bold;font-size:16px;padding:13px 17px;min-width:68px;touch-action:none}#hit{background:#883e54}#hint{padding:0 12px 18px}
+</style></head><body>
+<h1>FOUR-WAY SHOWDOWN</h1><p>Robin vs Tanu vs Prethi vs Jashu — EVERYONE FOR THEMSELVES!</p>
+<div id="score">❤️ Robin 100　|　Tanu 100　|　Prethi 100　|　Jashu 100</div>
+<canvas id="c" width="960" height="520"></canvas>
+<div id="controls"><button id="l">◀ LEFT</button><button id="r">RIGHT ▶</button><button id="jump">JUMP ⬆</button><button id="hit">ATTACK ⚔</button></div>
+<p id="hint">You control Robin. The other three fight each other too! Move with the buttons; tap ATTACK near a rival.</p>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),names=['Robin','Tanu','Prethi','Jashu'];
+const files=['158A51E5-EC56-4383-86B0-970F93850673.png','356763EC-500A-40EF-97D7-ACB0E546E853.png','D934B5DD-903F-4333-B754-CB333D9F6A02.png','8682708D-4758-42B2-93C5-51B98E376989.png'];
+const rects=[[[701,46,89,208],[826,46,87,208]],[[700,49,90,204],[822,49,89,204]],[[692,46,98,210],[815,46,100,210]],[[691,43,95,212],[817,43,96,212]]];
+const imgs=files.map(f=>{let a=new Image();a.src=f;return a});
+let loaded=0,ready=false;imgs.forEach(a=>a.onload=()=>{if(++loaded===4)ready=true});
+const players=names.map((n,i)=>({x:130+i*225,y:380,hp:100,face:1,cd:0,flash:0,alive:true,vy:0,frame:0,ai:0}));
+let keys={},hold={l:false,r:false},jumping=false,over=false,win='';
+function bind(id,k){let b=document.getElementById(id);b.onpointerdown=e=>{e.preventDefault();hold[k]=true};['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>hold[k]=false))}
+bind('l','l');bind('r','r');document.getElementById('jump').onpointerdown=e=>{e.preventDefault();if(players[0].y>=380)players[0].vy=-12};document.getElementById('hit').onpointerdown=e=>{e.preventDefault();strike(0)};
+onkeydown=e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')players[0].vy=-12;if(e.key.toLowerCase()==='z')strike(0)};onkeyup=e=>keys[e.key.toLowerCase()]=false;
+function strike(i){let a=players[i];if(a.cd>0||!a.alive||over)return;a.cd=.55;players.forEach((b,j)=>{if(i!==j&&b.alive&&Math.abs(a.x-b.x)<105){b.hp=Math.max(0,b.hp-18);b.flash=.22;if(b.hp===0)b.alive=false}})}
+function update(){if(over)return;players.forEach((p,i)=>{if(!p.alive)return;p.cd=Math.max(0,p.cd-1/60);p.flash=Math.max(0,p.flash-1/60);if(i===0){let l=keys.arrowleft||keys.a||hold.l,r=keys.arrowright||keys.d||hold.r;if(l){p.x-=3.3;p.face=-1}if(r){p.x+=3.3;p.face=1}}else{let rivals=players.filter((q,j)=>j!==i&&q.alive).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x));if(rivals.length){let target=rivals[0],dx=target.x-p.x;if(Math.abs(dx)>68){p.x+=Math.sign(dx)*(1.1+i*.16);p.face=Math.sign(dx)}else if(Math.random()<.045)strike(i)}}p.x=Math.max(45,Math.min(915,p.x));p.vy+=.55;p.y+=p.vy;if(p.y>380){p.y=380;p.vy=0}p.frame+=.12});let alive=players.filter(p=>p.alive);document.getElementById('score').textContent=players.map((p,i)=>names[i]+' '+p.hp).join('　|　');if(alive.length<=1){over=true;win=alive.length?alive[0]===players[0]?'ROBIN WINS!':names[players.indexOf(alive[0])].toUpperCase()+' WINS!':'DRAW!'}}
+function bg(){let z=g.createLinearGradient(0,0,0,520);z.addColorStop(0,'#17284f');z.addColorStop(.5,'#3c305c');z.addColorStop(1,'#70405e');g.fillStyle=z;g.fillRect(0,0,960,520);g.fillStyle='#f6dfa3';g.beginPath();g.arc(800,82,34,0,7);g.fill();g.fillStyle='#20213f';for(let i=0;i<9;i++){let x=i*118-20,h=180+(i%3)*35;g.fillRect(x,445-h,78,h);g.fillRect(x+12,417-h,12,30);g.fillRect(x+52,417-h,12,30)}g.fillStyle='#e9a94e';for(let x of [80,880]){g.beginPath();g.arc(x,245,11,0,7);g.fill()}g.fillStyle='#a97555';g.fillRect(0,445,960,75);g.fillStyle='#e0b36c';g.fillRect(0,445,960,9)}
+function draw(){bg();players.forEach((p,i)=>{if(!p.alive)return;let h=145;if(ready){let r=rects[i][Math.floor(p.frame)%2],w=r[2]*h/r[3];g.save();if(p.face<0){g.translate(p.x+22,0);g.scale(-1,1);g.drawImage(imgs[i],r[0],r[1],r[2],r[3],-w/2,p.y+65-h,w,h)}else g.drawImage(imgs[i],r[0],r[1],r[2],r[3],p.x+22-w/2,p.y+65-h,w,h);g.restore()}else{g.fillStyle=['#425b8a','#865a36','#e5c6a4','#e9a9c2'][i];g.fillRect(p.x,p.y-75,44,75)}g.textAlign='center';g.font='bold 18px system-ui';g.fillStyle=p.flash?'#ffdc78':'#fff0ce';g.fillText(names[i],p.x+22,p.y-94);g.fillStyle='#3c2638';g.fillRect(p.x-2,p.y-103,48,7);g.fillStyle='#78d58b';g.fillRect(p.x-2,p.y-103,48*p.hp/100,7)});if(over){g.fillStyle='rgba(10,8,25,.82)';g.fillRect(0,0,960,520);g.fillStyle='#ffe3a5';g.textAlign='center';g.font='bold 48px Georgia';g.fillText(win,480,245);g.font='22px Georgia';g.fillText('Refresh to play again',480,290)}}
+function loop(){update();draw();requestAnimationFrame(loop)}loop();
+</script></body></html>
