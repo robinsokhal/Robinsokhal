@@ -1,0 +1,546 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Robin's Pixelverse</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:linear-gradient(135deg,#b9b7ff,#ffc4df,#a9eadb);font-family:system-ui;color:#302044}
+.app{max-width:1050px;margin:auto}
+header,.panel{background:#ffffffdf;border:3px solid white;border-radius:18px;padding:12px;margin-bottom:10px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.logo{font-size:clamp(20px,4vw,30px);font-weight:1000}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:10px}
+.stage{position:relative;border:4px solid white;border-radius:20px;overflow:hidden;background:#7bc4f4}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:none}
+button{border:0;border-radius:12px;background:#ff83b9;color:#302044;font-weight:900;padding:11px 14px;font-size:15px}
+.heroes{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.heroes button{background:#fff;border:2px solid #eadff1}
+.heroes button.active{background:#ffe28a;border-color:#d2a53c}
+.side{display:grid;gap:9px;align-content:start}
+.side .panel{margin:0}
+.small{font-size:12px;line-height:1.5}
+.overlay{position:absolute;inset:0;background:#20193688;display:flex;align-items:center;justify-content:center;padding:12px}
+.modal{width:min(480px,96%);background:#fff7e8;border:4px solid white;border-radius:20px;padding:18px;text-align:center}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.pad{display:flex;gap:7px}
+.pad button{width:58px;height:54px;font-size:22px;padding:0;background:#fff;border:2px solid white;touch-action:none}
+@media(max-width:700px){.layout{grid-template-columns:1fr}.side{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header>
+<div class="logo">🌈 ROBIN'S PIXELVERSE</div>
+<div>⭐ <b id="score">0</b> 💎 <b id="gems">0</b> 🏆 <b id="best">0</b></div>
+</header>
+
+<div class="panel">
+<div class="heroes">
+<button class="active" data-i="0">🧢 Robin</button>
+<button data-i="1">🕶️ Tanu</button>
+<button data-i="2">🎀 Prethi</button>
+<button data-i="3">⚡ Jashu</button>
+</div>
+</div>
+
+<div class="layout">
+<div class="stage">
+<canvas id="game" width="960" height="560"></canvas>
+<div class="overlay" id="overlay">
+<div class="modal">
+<div style="font-size:42px">🏰 ☁️ 🌳</div>
+<h1>THE FOUR REALMS</h1>
+<p>Explore magical worlds with Robin, Tanu, Prethi and Jashu.</p>
+<p class="small">Move: ← → or A/D · Jump: Space or ↑ · Switch: 1–4</p>
+<button id="play">START ADVENTURE ▶</button>
+</div>
+</div>
+</div>
+
+<aside class="side">
+<div class="panel">
+<b>🗺️ Realm</b>
+<h3 id="realm">Cloud Kingdom</h3>
+<div class="small">Collect treasures and find the portal.</div>
+</div>
+
+<div class="panel">
+<b>🎒 Inventory</b>
+<p>⭐ Stars: <b id="invStars">0</b></p>
+<p>💎 Gems: <b id="invGems">0</b></p>
+<p>🔑 Keys: <b id="invKeys">0</b></p>
+</div>
+
+<div class="panel">
+<b>🎮 Controls</b>
+<p class="small">← → Move<br>↑ / Space Jump<br>E Interact<br>1–4 Switch<br>P Pause</p>
+</div>
+
+<div class="panel">
+<b>✨ Current hero</b>
+<h3 id="heroName">Robin</h3>
+<button id="switch">Switch hero</button>
+</div>
+</aside>
+</div>
+
+<div class="panel controls">
+<div><b>Touch controls</b><div class="small">Hold arrows to move; tap jump.</div></div>
+<div class="pad">
+<button id="left">◀</button>
+<button id="jump">⬆</button>
+<button id="right">▶</button>
+<button id="interact">✦</button>
+</div>
+<div>
+<button id="pause">Ⅱ Pause</button>
+<button id="restart">↻ Restart</button>
+</div>
+</div>
+</div>
+
+<script>
+// ORIGINAL CHARACTER IMAGES
+const files=[
+"356763EC-500A-40EF-97D7-ACB0E546E853.png",
+"158A51E5-EC56-4383-86B0-970F93850673.png",
+"8682708D-4758-42B2-93C5-51B98E376989.png",
+"D934B5DD-903F-4333-B754-CB333D9F6A02.png"
+];
+
+const names=["Robin","Tanu","Prethi","Jashu"];
+const emojis=["🧢","🕶️","🎀","⚡"];
+
+const imgs=files.map(f=>{
+const im=new Image();
+im.src=f;
+return im;
+});
+
+const c=document.getElementById("game");
+const ctx=c.getContext("2d");
+const $=id=>document.getElementById(id);
+
+let hero=0,score=0,gems=0,keys=0,realm=0;
+let frame=0,camera=0,playing=false,paused=false;
+let input={left:false,right:false};
+let p,platforms=[],loot=[],slimes=[],portal,checkpoint;
+
+const worlds=[
+["Cloud Kingdom","#77c8f5","#d9f5ff","#69c98d","#a9edaa"],
+["Candy Forest","#f8a9d1","#ffe6b7","#8bbd70","#d9e98e"],
+["Crystal Caves","#40386f","#a08ad4","#55518d","#b8a6ee"],
+["Sunset Castle","#ee887b","#ffd18a","#a96d83","#f4b78e"]
+];
+
+function selectHero(n){
+hero=n;
+$("heroName").textContent=names[n];
+document.querySelectorAll(".heroes button").forEach(b=>{
+b.classList.toggle("active",+b.dataset.i===n);
+});
+}
+
+document.querySelectorAll(".heroes button").forEach(b=>{
+b.onclick=()=>selectHero(+b.dataset.i);
+});
+
+function build(){
+platforms=[];
+loot=[];
+slimes=[];
+camera=0;
+
+function plat(x,y,w){
+platforms.push({x,y,w});
+}
+
+plat(0,490,650);
+plat(760,490,480);
+plat(1350,490,500);
+plat(1950,490,650);
+plat(220,395,145);
+plat(480,325,145);
+plat(850,400,145);
+plat(1110,340,145);
+plat(1450,390,150);
+plat(1710,310,150);
+plat(2110,400,150);
+
+for(let x=110;x<2450;x+=155){
+loot.push({x,y:440,type:"star",got:false});
+}
+
+[[270,355],[535,285],[905,360],[1165,300],
+[1505,350],[1765,270],[2165,360]]
+.forEach(([x,y])=>{
+loot.push({x,y,type:"gem",got:false});
+});
+
+loot.push({x:1210,y:285,type:"key",got:false});
+
+slimes=[
+{x:550,y:455,v:1.3,min:490,max:690,alive:true},
+{x:1430,y:455,v:1.6,min:1380,max:1640,alive:true},
+{x:2200,y:455,v:1.4,min:2050,max:2450,alive:true}
+];
+
+portal={x:2440,open:false};
+checkpoint={x:1300,active:false};
+
+p={
+x:65,y:390,vx:0,vy:0,
+w:65,h:100,ground:false,
+spawnX:65,spawnY:390,inv:0
+};
+
+$("realm").textContent=worlds[realm][0];
+sync();
+}
+
+function sync(){
+$("score").textContent=score;
+$("gems").textContent=gems;
+$("invStars").textContent=score;
+$("invGems").textContent=gems;
+$("invKeys").textContent=keys;
+}
+
+function start(){
+score=0;
+gems=0;
+keys=0;
+realm=0;
+frame=0;
+build();
+playing=true;
+paused=false;
+$("overlay").style.display="none";
+loop();
+}
+
+function finish(){
+playing=false;
+$("overlay").style.display="flex";
+$("overlay").innerHTML=`
+<div class="modal">
+<h1>🏆 PIXELVERSE SAVED!</h1>
+<p>All four realms completed!</p>
+<p>⭐ ${score} 💎 ${gems}</p>
+<button onclick="location.reload()">PLAY AGAIN</button>
+</div>`;
+}
+
+function jump(){
+if(p.ground){
+p.vy=-14;
+p.ground=false;
+}
+}
+
+let msg="",msgTime=0;
+
+function notice(t){
+msg=t;
+msgTime=110;
+}
+
+function interact(){
+if(Math.abs(p.x-portal.x)<115){
+if(keys){
+keys--;
+portal.open=true;
+notice("Portal unlocked! Walk through.");
+sync();
+}else{
+notice("Find a key first!");
+}
+}else{
+notice("Explore and find the key.");
+}
+}
+
+function update(){
+frame++;
+
+p.vx=(input.right?4.7:0)-(input.left?4.7:0);
+p.x+=p.vx;
+p.vy+=.65;
+p.y+=p.vy;
+p.ground=false;
+
+platforms.forEach(q=>{
+if(p.x+p.w>q.x &&
+p.x<q.x+q.w &&
+p.y+p.h>=q.y &&
+p.y+p.h<=q.y+25 &&
+p.vy>=0){
+p.y=q.y-p.h;
+p.vy=0;
+p.ground=true;
+}
+});
+
+p.x=Math.max(0,Math.min(2500,p.x));
+
+if(p.y>680){
+p.x=p.spawnX;
+p.y=p.spawnY;
+p.vy=0;
+notice("Back at checkpoint.");
+}
+
+loot.forEach(a=>{
+if(!a.got &&
+Math.hypot(p.x+p.w/2-a.x,p.y+p.h/2-a.y)<48){
+a.got=true;
+if(a.type==="star")score++;
+if(a.type==="gem")gems++;
+if(a.type==="key"){
+keys++;
+notice("🔑 Key collected!");
+}
+sync();
+}
+});
+
+slimes.forEach(s=>{
+if(!s.alive)return;
+s.x+=s.v;
+if(s.x<s.min||s.x>s.max)s.v*=-1;
+
+if(p.inv===0 &&
+Math.abs(p.x+p.w/2-s.x)<38 &&
+Math.abs(p.y+p.h/2-s.y)<45){
+if(p.vy>1){
+s.alive=false;
+p.vy=-9;
+score++;
+sync();
+}else{
+p.inv=90;
+p.vy=-7;
+notice("Careful! A slime.");
+}
+}
+});
+
+if(p.x>checkpoint.x&&!checkpoint.active){
+checkpoint.active=true;
+p.spawnX=checkpoint.x;
+p.spawnY=390;
+notice("🚩 Checkpoint saved!");
+}
+
+if(p.x>portal.x-35&&portal.open){
+realm++;
+if(realm>=4){
+finish();
+return;
+}
+build();
+notice("Welcome to "+worlds[realm][0]+"!");
+}
+
+if(p.inv>0)p.inv--;
+camera=Math.max(0,Math.min(1650,p.x-300));
+if(msgTime)msgTime--;
+}
+
+// ANIMATION FRAME CROPS
+const frames={
+idle:[
+[690,35,125,225],
+[815,35,125,225]
+],
+walk:[
+[680,270,125,210],
+[805,270,125,210],
+[930,270,125,210],
+[1055,270,125,210]
+],
+run:[
+[675,495,125,215],
+[800,495,125,215],
+[925,495,125,215],
+[1050,495,125,215]
+],
+jump:[
+[680,725,125,270],
+[810,725,125,270],
+[940,725,125,270]
+],
+crouch:[
+[690,1030,145,210]
+]
+};
+
+function drawHero(){
+const im=imgs[hero];
+
+if(!im.complete||!im.naturalWidth){
+ctx.fillStyle="#654a80";
+ctx.fillRect(p.x-camera,p.y,50,70);
+return;
+}
+
+let action=!p.ground?"jump":p.vx?"walk":"idle";
+let arr=frames[action];
+let f=arr[Math.floor(frame/(action==="idle"?24:8))%arr.length];
+let [sx,sy,sw,sh]=f;
+
+ctx.save();
+ctx.beginPath();
+ctx.rect(p.x-camera-3,p.y-3,p.w+6,p.h+6);
+ctx.clip();
+
+if(p.vx<0){
+ctx.translate(p.x-camera+p.w,p.y);
+ctx.scale(-1,1);
+ctx.drawImage(im,sx,sy,sw,sh,0,0,p.w,p.h);
+}else{
+ctx.drawImage(im,sx,sy,sw,sh,
+p.x-camera,p.y,p.w,p.h);
+}
+ctx.restore();
+}
+
+function draw(){
+let d=worlds[realm];
+let g=ctx.createLinearGradient(0,0,0,560);
+g.addColorStop(0,d[1]);
+g.addColorStop(1,d[2]);
+ctx.fillStyle=g;
+ctx.fillRect(0,0,960,560);
+
+// Clouds
+for(let i=0;i<9;i++){
+let x=i*160-(camera*.2%160);
+ctx.fillStyle="#ffffff66";
+ctx.beginPath();
+ctx.arc(x,100,28,0,7);
+ctx.arc(x+35,88,38,0,7);
+ctx.arc(x+70,102,28,0,7);
+ctx.fill();
+}
+
+ctx.save();
+ctx.translate(-camera,0);
+
+platforms.forEach(q=>{
+ctx.fillStyle=d[3];
+ctx.fillRect(q.x,q.y,q.w,70);
+ctx.fillStyle=d[4];
+ctx.fillRect(q.x,q.y,q.w,12);
+});
+
+loot.forEach(a=>{
+if(!a.got){
+ctx.font="29px system-ui";
+ctx.textAlign="center";
+ctx.fillText(
+a.type==="star"?"⭐":
+a.type==="gem"?"💎":"🔑",
+a.x,a.y
+);
+}
+});
+
+slimes.forEach(s=>{
+if(s.alive){
+ctx.font="35px system-ui";
+ctx.fillText("🟢",s.x,s.y+10);
+}
+});
+
+ctx.font="50px system-ui";
+ctx.fillText(portal.open?"🌀":"🔒",portal.x,485);
+
+if(checkpoint.active){
+ctx.font="30px system-ui";
+ctx.fillText("🏁",checkpoint.x,470);
+}
+
+drawHero();
+ctx.restore();
+
+ctx.fillStyle="#302044cc";
+ctx.fillRect(14,12,165,50);
+ctx.fillStyle="white";
+ctx.font="bold 17px system-ui";
+ctx.textAlign="left";
+ctx.fillText(emojis[hero]+" "+names[hero],25,43);
+
+if(msgTime){
+ctx.fillStyle="#fffde8dd";
+ctx.fillRect(250,15,460,40);
+ctx.fillStyle="#302044";
+ctx.textAlign="center";
+ctx.font="bold 16px system-ui";
+ctx.fillText(msg,480,41);
+}
+}
+
+function loop(){
+if(!playing||paused)return;
+update();
+draw();
+requestAnimationFrame(loop);
+}
+
+function bind(id,k){
+let b=$(id);
+b.addEventListener("pointerdown",e=>{
+e.preventDefault();
+input[k]=true;
+if(k==="jump")jump();
+});
+["pointerup","pointercancel","pointerleave"].forEach(ev=>{
+b.addEventListener(ev,()=>input[k]=false);
+});
+}
+
+bind("left","left");
+bind("right","right");
+bind("jump","jump");
+
+$("play").onclick=start;
+$("restart").onclick=start;
+$("interact").onclick=interact;
+
+$("switch").onclick=()=>{
+selectHero((hero+1)%4);
+};
+
+$("pause").onclick=()=>{
+if(!playing)return;
+paused=!paused;
+$("pause").textContent=paused?"▶ Resume":"Ⅱ Pause";
+if(!paused)loop();
+};
+
+window.addEventListener("keydown",e=>{
+let k=e.key.toLowerCase();
+if(k==="arrowleft"||k==="a")input.left=true;
+if(k==="arrowright"||k==="d")input.right=true;
+if(k==="arrowup"||k===" "||k==="w")jump();
+if(k==="e")interact();
+if(k==="p")$("pause").click();
+if("1234".includes(k))selectHero(+k-1);
+});
+
+window.addEventListener("keyup",e=>{
+let k=e.key.toLowerCase();
+if(k==="arrowleft"||k==="a")input.left=false;
+if(k==="arrowright"||k==="d")input.right=false;
+});
+
+build();
+draw();
+</script>
+</body>
+</html>
