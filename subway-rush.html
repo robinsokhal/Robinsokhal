@@ -22,7 +22,12 @@
 <div class="hint">Swipe on the game or use the buttons. Keyboard: ← → ↑ ↓ or A D W S.</div><div class="foot">A Robin Sokhal mini-game · Endless runner</div>
 </main>
 <script>
-const files=["356763EC-500A-40EF-97D7-ACB0E546E853.png","158A51E5-EC56-4383-86B0-970F93850673.png","8682708D-4758-42B2-93C5-51B98E376989.png","D934B5DD-903F-4333-B754-CB333D9F6A02.png"];
+const files=[
+"https://raw.githubusercontent.com/robinsokhal/Robinsokhal/main/356763EC-500A-40EF-97D7-ACB0E546E853.png",
+"https://raw.githubusercontent.com/robinsokhal/Robinsokhal/main/158A51E5-EC56-4383-86B0-970F93850673.png",
+"https://raw.githubusercontent.com/robinsokhal/Robinsokhal/main/8682708D-4758-42B2-93C5-51B98E376989.png",
+"https://raw.githubusercontent.com/robinsokhal/Robinsokhal/main/D934B5DD-903F-4333-B754-CB333D9F6A02.png"
+];
 const names=["Robin","Tanu","Prethi","Jashu"],imgs=files.map(f=>{let im=new Image();im.src=f;return im});
 const c=document.getElementById("game"),ctx=c.getContext("2d"),$=id=>document.getElementById(id);
 let hero=0,lane=1,target=1,score=0,coins=0,best=0,playing=false,over=false,frame=0,speed=7,objects=[],spawn=0,jumpY=0,jumpV=0,slide=0,swipeStart=null;
