@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Robin's Subway Rush</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10172d;color:#fff;font-family:system-ui,Arial;display:flex;justify-content:center;min-height:100vh}
+.app{width:min(100%,900px);padding:12px}.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.logo{font-weight:1000;font-size:clamp(20px,4vw,30px);color:#ffe36e;text-shadow:2px 3px #ef6a8a}
+.stats{display:flex;gap:12px;font-weight:800}.heroes{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}.heroes button,button{border:0;border-radius:12px;padding:10px 14px;font-weight:900;background:#ffe36e;color:#17213d;font-size:15px}.heroes button{background:#263453;color:#fff;border:2px solid #536487}.heroes button.active{background:#ff8ba7;color:#241a36;border-color:#fff}
+.stage{position:relative;border:4px solid #fff;border-radius:20px;overflow:hidden;background:#263453;box-shadow:0 12px 35px #0008}canvas{display:block;width:100%;height:auto;touch-action:none}
+.overlay{position:absolute;inset:0;background:#0d1538b8;display:flex;align-items:center;justify-content:center;padding:16px}.modal{width:min(440px,96%);background:#fff5df;color:#202747;border:4px solid #fff;border-radius:22px;padding:20px;text-align:center}.modal h1{margin:5px 0;font-size:clamp(25px,5vw,38px)}.modal p{line-height:1.5}.hint{text-align:center;color:#cbd5ee;font-size:12px;margin:9px}.controls{display:flex;justify-content:center;gap:10px;margin-top:10px;flex-wrap:wrap}.controls button{width:64px;height:52px;font-size:22px;padding:0;background:#ff8ba7}.foot{text-align:center;color:#aeb9d5;font-size:12px;margin-top:9px}
+</style>
+</head>
+<body><main class="app">
+<div class="top"><div class="logo">🚇 ROBIN'S SUBWAY RUSH</div><div class="stats"><span>🪙 <b id="coins">0</b></span><span>🏃 <b id="score">0</b></span><span>🏆 <b id="best">0</b></span></div></div>
+<div class="heroes">
+<button class="active" data-i="0">🧢 Robin</button><button data-i="1">🕶️ Tanu</button><button data-i="2">🎀 Prethi</button><button data-i="3">⚡ Jashu</button>
+</div>
+<div class="stage"><canvas id="game" width="720" height="900"></canvas><div class="overlay" id="overlay"><div class="modal"><div style="font-size:48px">🚇 🪙 🚆</div><h1>SUBWAY RUSH</h1><p>Dodge trains, jump barriers and collect coins! Pick your runner and see how far you can go.</p><p><b>Swipe</b> left/right to change lanes · up to jump · down to slide.</p><button id="play">START RUN ▶</button></div></div></div>
+<div class="controls"><button id="left">◀</button><button id="jump">⬆</button><button id="slide">⬇</button><button id="right">▶</button></div>
+<div class="hint">Swipe on the game or use the buttons. Keyboard: ← → ↑ ↓ or A D W S.</div><div class="foot">A Robin Sokhal mini-game · Endless runner</div>
+</main>
+<script>
+const files=["356763EC-500A-40EF-97D7-ACB0E546E853.png","158A51E5-EC56-4383-86B0-970F93850673.png","8682708D-4758-42B2-93C5-51B98E376989.png","D934B5DD-903F-4333-B754-CB333D9F6A02.png"];
+const names=["Robin","Tanu","Prethi","Jashu"],imgs=files.map(f=>{let im=new Image();im.src=f;return im});
+const c=document.getElementById("game"),ctx=c.getContext("2d"),$=id=>document.getElementById(id);
+let hero=0,lane=1,target=1,score=0,coins=0,best=0,playing=false,over=false,frame=0,speed=7,objects=[],spawn=0,jumpY=0,jumpV=0,slide=0,swipeStart=null;
+function choose(n){hero=n;document.querySelectorAll(".heroes button").forEach(b=>b.classList.toggle("active",+b.dataset.i===n))}
+document.querySelectorAll(".heroes button").forEach(b=>b.onclick=()=>choose(+b.dataset.i));
+function act(a){if(!playing)return;if(a==="left")target=Math.max(0,target-1);if(a==="right")target=Math.min(2,target+1);if(a==="jump"&&jumpY===0&&slide===0)jumpV=17;if(a==="slide"&&jumpY===0)slide=34}
+function start(){lane=target=1;score=coins=frame=spawn=0;speed=7;objects=[];jumpY=jumpV=slide=0;playing=true;over=false;$("overlay").style.display="none";$("coins").textContent=0;$("score").textContent=0;loop()}
+$("play").onclick=start;
+["left","right","jump","slide"].forEach(a=>$(a).addEventListener("pointerdown",e=>{e.preventDefault();act(a)}));
+c.addEventListener("pointerdown",e=>{swipeStart={x:e.clientX,y:e.clientY}});
+c.addEventListener("pointerup",e=>{if(!swipeStart)return;let dx=e.clientX-swipeStart.x,dy=e.clientY-swipeStart.y;if(Math.max(Math.abs(dx),Math.abs(dy))>22){if(Math.abs(dx)>Math.abs(dy))act(dx<0?"left":"right");else act(dy<0?"jump":"slide")}swipeStart=null});
+window.addEventListener("keydown",e=>{let k=e.key.toLowerCase();if(["arrowleft","arrowright","arrowup","arrowdown"," "].includes(k))e.preventDefault();if(k==="arrowleft"||k==="a")act("left");if(k==="arrowright"||k==="d")act("right");if(k==="arrowup"||k==="w"||k===" ")act("jump");if(k==="arrowdown"||k==="s")act("slide")});
+function laneX(n){return 360+(n-1)*180}
+function spawnObject(){let n=Math.floor(Math.random()*3),r=Math.random();objects.push({lane:n,y:-100,type:r<.43?"coin":r<.72?"barrier":"train",taken:false})}
+function draw(){let g=ctx.createLinearGradient(0,0,0,900);g.addColorStop(0,"#f7a5a9");g.addColorStop(.45,"#687db5");g.addColorStop(1,"#222b4b");ctx.fillStyle=g;ctx.fillRect(0,0,720,900);
+// skyline
+for(let i=0;i<9;i++){let x=i*90-(frame*1.2%90);ctx.fillStyle=i%2?"#35446d":"#455783";ctx.fillRect(x,190,58,260);ctx.fillStyle="#f9d98a";for(let y=215;y<410;y+=38)for(let xx=x+12;xx<x+48;xx+=22)ctx.fillRect(xx,y,9,15)}
+// track perspective
+ctx.fillStyle="#3b4053";ctx.beginPath();ctx.moveTo(205,390);ctx.lineTo(515,390);ctx.lineTo(710,900);ctx.lineTo(10,900);ctx.fill();
+ctx.strokeStyle="#d9dce5";ctx.lineWidth=9;for(let x of [260,360,460]){ctx.beginPath();ctx.moveTo(x,390);ctx.lineTo(360+(x-360)*2.25,900);ctx.stroke()}
+ctx.strokeStyle="#8b96ad";ctx.lineWidth=5;for(let y=430+(frame*speed%75);y<900;y+=75){ctx.beginPath();ctx.moveTo(205-(y-390)*.38,y);ctx.lineTo(515+(y-390)*.38,y);ctx.stroke()}
+objects.forEach(o=>{let x=laneX(o.lane),scale=.45+o.y/1300;if(o.type==="coin"){ctx.font=(38*scale)+"px system-ui";ctx.textAlign="center";ctx.fillText("🪙",x,o.y)}else if(o.type==="barrier"){ctx.fillStyle="#ffb347";ctx.fillRect(x-42,o.y-30,84,55);ctx.fillStyle="#fff2ce";ctx.fillRect(x-34,o.y-19,68,9);ctx.fillRect(x-34,o.y+1,68,9)}else{ctx.fillStyle="#e85c70";ctx.fillRect(x-58,o.y-100,116,150);ctx.fillStyle="#a8d9e9";ctx.fillRect(x-43,o.y-82,86,54);ctx.fillStyle="#ffe36e";ctx.fillRect(x-50,o.y+25,100,12)}});
+let x=laneX(lane),im=imgs[hero],h=slide?65:112,y=735-jumpY;
+ctx.fillStyle="#0005";ctx.beginPath();ctx.ellipse(x,850,52,12,0,0,Math.PI*2);ctx.fill();
+if(im.complete&&im.naturalWidth){ctx.save();ctx.beginPath();ctx.rect(x-43,y-3,86,h+6);ctx.clip();ctx.drawImage(im,690,35,125,225,x-40,y,80,h);ctx.restore()}else{ctx.font="70px system-ui";ctx.textAlign="center";ctx.fillText(["🧢","🕶️","🎀","⚡"][hero],x,y+85)}
+ctx.fillStyle="#fff";ctx.font="bold 19px system-ui";ctx.textAlign="left";ctx.fillText(names[hero],20,38);ctx.fillText("DISTANCE "+Math.floor(score),20,65);
+}
+function end(){playing=false;over=true;best=Math.max(best,Math.floor(score));$("best").textContent=best;$("overlay").style.display="flex";$("overlay").innerHTML='<div class="modal"><div style="font-size:45px">🚆 💥</div><h1>RUN OVER!</h1><p>Distance: <b>'+Math.floor(score)+'</b><br>Coins: <b>'+coins+'</b></p><button onclick="start()">RUN AGAIN ↻</button></div>'}
+function update(){frame++;score+=.12;speed=Math.min(13,7+score/120);lane+=(target-lane)*.28;if(jumpV){jumpY+=jumpV;jumpV-=1.05;if(jumpY<0){jumpY=0;jumpV=0}}if(slide>0)slide--;
+spawn++;if(spawn>Math.max(28,62-score/18)){spawn=0;spawnObject()}
+for(let o of objects){o.y+=speed;if(!o.taken&&o.type==="coin"&&o.y>700&&o.y<850&&Math.abs(lane-o.lane)<.35){o.taken=true;coins++;$("coins").textContent=coins}
+if(o.y>700&&o.y<840&&Math.abs(lane-o.lane)<.34&&o.type!=="coin"&&!(o.type==="barrier"&&jumpY>75)&&!(o.type==="train"&&slide>0)){end();return}}
+objects=objects.filter(o=>o.y<980&&!o.taken);$("score").textContent=Math.floor(score)}
+function loop(){if(!playing)return;update();draw();if(playing)requestAnimationFrame(loop)}
+draw();
+</script></body></html>
