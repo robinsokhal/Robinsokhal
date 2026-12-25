@@ -1,0 +1,453 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Robin's Pixelverse</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10172b;color:white;font-family:monospace;overflow:hidden;touch-action:none}
+canvas{display:block;width:100vw;height:100dvh;image-rendering:pixelated}
+.screen{position:fixed;inset:0;background:#10172bee;display:flex;align-items:center;justify-content:center;z-index:5;padding:15px}
+.hidden{display:none!important}
+.panel{background:#202f4d;border:4px solid #eec66d;border-radius:12px;padding:25px;text-align:center;width:min(480px,95vw)}
+h1{font-size:clamp(30px,8vw,55px);color:#ffe49c;text-shadow:4px 4px #985c52}
+button{font-family:monospace;font-weight:bold;border:2px solid #ffe49c;border-radius:8px;padding:13px;background:#344968;color:white;cursor:pointer}
+button:active{transform:scale(.95)}
+.primary{background:#edbd60;color:#32253a;width:100%;padding:17px;margin-top:12px}
+.choices{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:20px 0}
+.choices button{padding:10px 2px;font-size:11px}
+.selected{background:#d49c4e;color:#241b29}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;font-size:12px;text-shadow:2px 2px #111}
+#hud button{pointer-events:auto;padding:8px}
+#controls{position:fixed;bottom:20px;left:0;right:0;display:flex;justify-content:space-between;padding:0 17px}
+#controls button{width:65px;height:65px;border-radius:18px;background:#182c4dcc;font-size:23px;touch-action:none}
+.group{display:flex;gap:10px}
+#message{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#17243c;border:2px solid #f3ca75;padding:10px;border-radius:8px;font-size:12px;display:none;text-align:center}
+#dialog{position:fixed;bottom:110px;left:5%;width:90%;background:#263854;border:3px solid #ffda82;padding:17px;border-radius:10px;z-index:4}
+@media(hover:hover) and (pointer:fine){#controls{display:none}}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="title" class="screen">
+ <div class="panel">
+  <small>FOUR FRIENDS · ONE WORLD</small>
+  <h1>ROBIN'S<br>PIXELVERSE</h1>
+  <p>Choose your hero!</p>
+  <div class="choices">
+   <button class="selected" data-hero="robin">ROBIN</button>
+   <button data-hero="tanu">TANU</button>
+   <button data-hero="jashu">JASHU</button>
+   <button data-hero="prethi">PRETHI</button>
+  </div>
+  <button class="primary" id="start">START ADVENTURE ▶</button>
+  <button id="continue">CONTINUE GAME</button>
+  <p>Explore · Jump · Collect · Discover</p>
+ </div>
+</div>
+
+<div id="pause" class="screen hidden">
+ <div class="panel">
+  <h1>PAUSED</h1>
+  <button class="primary" id="resume">RESUME</button>
+  <button id="save">SAVE GAME</button>
+  <button id="home">MAIN MENU</button>
+ </div>
+</div>
+
+<div id="hud" class="hidden">
+ <div><b id="heroName">ROBIN</b><br><span id="region">SUNNY MEADOWS</span></div>
+ <div>⭐ <span id="score">0</span> <button id="pauseBtn">Ⅱ</button></div>
+</div>
+
+<div id="message"></div>
+
+<div id="dialog" class="hidden">
+ <b id="npcName">VILLAGER</b>
+ <p id="npcText"></p>
+ <button id="closeDialog">CONTINUE</button>
+</div>
+
+<div id="controls" class="hidden">
+ <div class="group">
+  <button data-key="left">◀</button>
+  <button data-key="right">▶</button>
+ </div>
+ <div class="group">
+  <button data-key="jump">⬆</button>
+  <button data-key="talk">✦</button>
+ </div>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+let W,H,DPR;
+function resize(){
+ DPR=Math.min(devicePixelRatio||1,2);
+ W=innerWidth;H=innerHeight;
+ canvas.width=W*DPR;canvas.height=H*DPR;
+}
+resize();addEventListener("resize",resize);
+
+const heroes=["robin","tanu","jashu","prethi"];
+const names=["ROBIN","TANU","JASHU","PRETHI"];
+let hero="robin",playing=false,paused=false;
+let score=0,camera=0,last=0,world,player;
+let keys={},touch={},jumpPressed=false,talkPressed=false;
+
+const $=id=>document.getElementById(id);
+function show(id){$(id).classList.remove("hidden")}
+function hide(id){$(id).classList.add("hidden")}
+
+document.querySelectorAll("[data-hero]").forEach(b=>{
+ b.onclick=()=>{
+  hero=b.dataset.hero;
+  document.querySelectorAll("[data-hero]").forEach(x=>x.classList.toggle("selected",x===b));
+ };
+});
+
+class World{
+ constructor(){
+  this.width=6500;
+  this.ground=H-100;
+  this.platforms=[{x:0,y:this.ground,w:this.width,h:400}];
+  this.coins=[];
+  this.npcs=[
+   {x:550,name:"MILO",text:"Welcome to Sunny Meadows! Collect stars and explore!"},
+   {x:1800,name:"FERN",text:"The Whispering Woods hide many secrets!"},
+   {x:3400,name:"POPPY",text:"Welcome to Candy Hills! Look for hidden treasure!"},
+   {x:5100,name:"CAPTAIN SOL",text:"You reached Starfall Coast! Amazing adventure!"}
+  ];
+  this.taken=new Set();
+  for(let i=0;i<35;i++){
+   this.platforms.push({
+    x:350+i*175,
+    y:this.ground-100-(i%4)*45,
+    w:115,
+    h:18
+   });
+  }
+  for(let i=0;i<100;i++){
+   this.coins.push({
+    x:200+i*63,
+    y:this.ground-110-(i%5)*34,
+    id:i
+   });
+  }
+ }
+ region(x){
+  if(x<1600)return "SUNNY MEADOWS";
+  if(x<3200)return "WHISPERING WOODS";
+  if(x<4800)return "CANDY HILLS";
+  return "STARFALL COAST";
+ }
+ draw(){
+  let reg=this.region(camera+W/2);
+  let colors={
+   "SUNNY MEADOWS":["#70b9e7","#7da85e"],
+   "WHISPERING WOODS":["#568f9b","#416f4d"],
+   "CANDY HILLS":["#d39abe","#9e8d70"],
+   "STARFALL COAST":["#557ca9","#c0a76e"]
+  }[reg];
+  ctx.fillStyle=colors[0];
+  ctx.fillRect(0,0,W,H);
+
+  // Clouds
+  for(let i=0;i<8;i++){
+   let x=(i*190-camera*.15)%(W+180);
+   ctx.fillStyle="#ffffffaa";
+   ctx.fillRect(x,70+i%3*35,70,15);
+   ctx.fillRect(x+15,55+i%3*35,40,25);
+  }
+
+  // Mountains
+  for(let i=0;i<12;i++){
+   let x=i*250-camera*.3;
+   ctx.fillStyle=colors[1];
+   ctx.beginPath();
+   ctx.moveTo(x,H);
+   ctx.lineTo(x+125,H-220);
+   ctx.lineTo(x+260,H);
+   ctx.fill();
+  }
+
+  // Ground and platforms
+  this.platforms.forEach(p=>{
+   let x=p.x-camera;
+   if(x+p.w<0||x>W)return;
+   ctx.fillStyle=p.h>100?colors[1]:"#926c50";
+   ctx.fillRect(x,p.y,p.w,p.h);
+   ctx.fillStyle="#a7d66c";
+   ctx.fillRect(x,p.y,p.w,8);
+  });
+
+  // Trees
+  for(let i=0;i<35;i++){
+   let x=i*190-camera;
+   if(x<-50||x>W+50)continue;
+   ctx.fillStyle="#765237";
+   ctx.fillRect(x-7,this.ground-65,14,65);
+   ctx.fillStyle=["#34794c","#4b9458","#6c9252"][i%3];
+   ctx.fillRect(x-32,this.ground-120,64,60);
+   ctx.fillRect(x-22,this.ground-145,44,35);
+  }
+
+  // Coins
+  this.coins.forEach(c=>{
+   if(this.taken.has(c.id))return;
+   let x=c.x-camera;
+   if(x<-15||x>W+15)return;
+   let y=c.y+Math.sin(performance.now()/250+c.id)*4;
+   ctx.fillStyle="#ffdc57";
+   ctx.fillRect(x-8,y-8,16,16);
+   ctx.fillStyle="#fff4ad";
+   ctx.fillRect(x-3,y-5,5,10);
+  });
+
+  // Villagers
+  this.npcs.forEach(n=>{
+   let x=n.x-camera;
+   if(x<-30||x>W+30)return;
+   ctx.fillStyle="#e9b58b";
+   ctx.fillRect(x-9,this.ground-55,18,18);
+   ctx.fillStyle="#426b86";
+   ctx.fillRect(x-13,this.ground-37,26,37);
+   ctx.fillStyle="#332c2a";
+   ctx.fillRect(x-10,this.ground-60,20,8);
+   ctx.fillStyle="white";
+   ctx.font="11px monospace";
+   ctx.textAlign="center";
+   ctx.fillText(n.name,x,this.ground-67);
+  });
+ }
+}
+
+function drawHero(){
+ let x=player.x-camera;
+ let y=player.y;
+ let moving=player.vx!==0;
+ let bob=moving?Math.sin(performance.now()/65)*2:Math.sin(performance.now()/300)*1;
+ ctx.save();
+ ctx.translate(x+24,y+bob);
+ if(player.face<0)ctx.scale(-1,1);
+
+ // Legs and shoes
+ ctx.fillStyle=hero==="jashu"?"#f5cbd8":
+ hero==="prethi"?"#263d62":"#171820";
+ ctx.fillRect(-13,52,11,27);
+ ctx.fillRect(3,52,11,27);
+ ctx.fillStyle="#292326";
+ ctx.fillRect(-16,76,16,8);
+ ctx.fillRect(3,76,17,8);
+
+ // Body and clothing
+ if(hero==="robin"){
+  ctx.fillStyle="#15151c";
+  ctx.fillRect(-15,24,30,32);
+  ctx.fillStyle="#24242d";
+  ctx.fillRect(-12,28,24,20);
+ }else if(hero==="tanu"){
+  ctx.fillStyle="#6d3827";
+  ctx.fillRect(-16,23,32,33);
+  ctx.fillStyle="#d7c8a8";
+  ctx.fillRect(-5,25,10,28);
+ }else if(hero==="jashu"){
+  ctx.fillStyle="#f2c4d3";
+  ctx.fillRect(-13,22,26,48);
+  ctx.fillRect(-20,60,40,12);
+ }else{
+  ctx.fillStyle="#e8d8b8";
+  ctx.fillRect(-14,24,28,30);
+  ctx.fillStyle="#244269";
+  ctx.fillRect(-15,47,30,25);
+ }
+
+ // Arms
+ ctx.fillStyle="#e6a978";
+ ctx.fillRect(-19,29,6,22);
+ ctx.fillRect(13,29,6,22);
+
+ // Head
+ ctx.fillStyle="#eab68b";
+ ctx.fillRect(-12,4,24,23);
+
+ // Hair
+ ctx.fillStyle="#251c1a";
+ ctx.fillRect(-13,0,27,9);
+ ctx.fillRect(-15,5,5,13);
+ ctx.fillRect(10,5,5,13);
+ if(hero==="robin"){
+  ctx.fillStyle="#10131d";
+  ctx.fillRect(-17,-7,34,8);
+  ctx.fillRect(-12,-15,25,10);
+  ctx.fillStyle="#f5d8ac";
+  ctx.fillRect(-5,-12,6,4);
+ }else{
+  ctx.fillStyle="#241c1b";
+  ctx.fillRect(-15,-7,30,12);
+  ctx.fillRect(-18,1,7,20);
+  ctx.fillRect(12,1,7,20);
+ }
+
+ // Eyes and glasses
+ ctx.fillStyle="#211b19";
+ ctx.fillRect(-7,12,4,4);
+ ctx.fillRect(4,12,4,4);
+ if(hero==="robin"||hero==="tanu"){
+  ctx.strokeStyle="#16171b";
+  ctx.lineWidth=2;
+  ctx.strokeRect(-10,10,9,8);
+  ctx.strokeRect(2,10,9,8);
+  ctx.beginPath();ctx.moveTo(-1,14);ctx.lineTo(2,14);ctx.stroke();
+ }
+ ctx.restore();
+}
+
+function update(dt){
+ let left=keys.arrowleft||keys.a||touch.left;
+ let right=keys.arrowright||keys.d||touch.right;
+ player.vx=0;
+ if(left){player.vx=-260;player.face=-1}
+ if(right){player.vx=260;player.face=1}
+ if(jumpPressed&&player.grounded){
+  player.vy=-650;
+  player.grounded=false;
+ }
+ jumpPressed=false;
+ player.vy+=1650*dt;
+ let oldBottom=player.y+player.h;
+ player.x=Math.max(0,Math.min(world.width-player.w,player.x+player.vx*dt));
+ player.y+=player.vy*dt;
+ player.grounded=false;
+
+ world.platforms.forEach(p=>{
+  if(player.x+player.w>p.x&&player.x<p.x+p.w&&
+   oldBottom<=p.y+8&&player.y+player.h>=p.y&&player.vy>=0){
+   player.y=p.y-player.h;
+   player.vy=0;
+   player.grounded=true;
+  }
+ });
+ if(player.y>H+300){
+  player.y=world.ground-player.h;
+  player.vy=0;
+  player.grounded=true;
+ }
+
+ world.coins.forEach(c=>{
+  if(!world.taken.has(c.id)&&
+   Math.abs(player.x+24-c.x)<28&&
+   Math.abs(player.y+40-c.y)<35){
+   world.taken.add(c.id);
+   score++;
+   $("score").textContent=score;
+   message("STAR COLLECTED! ⭐");
+  }
+ });
+
+ camera=Math.max(0,Math.min(world.width-W,player.x-W*.4));
+ $("region").textContent=world.region(player.x);
+
+ if(talkPressed){
+  let n=world.npcs.find(n=>Math.abs(n.x-player.x)<90);
+  if(n){
+   $("npcName").textContent=n.name;
+   $("npcText").textContent=n.text;
+   show("dialog");
+   paused=true;
+  }
+ }
+ talkPressed=false;
+}
+
+function message(t){
+ $("message").textContent=t;
+ $("message").style.display="block";
+ clearTimeout(message.timer);
+ message.timer=setTimeout(()=>$("message").style.display="none",1500);
+}
+
+function loop(t){
+ if(!playing||paused)return;
+ let dt=Math.min(.035,(t-last)/1000||0);
+ last=t;
+ update(dt);
+ ctx.setTransform(DPR,0,0,DPR,0,0);
+ world.draw();
+ drawHero();
+ requestAnimationFrame(loop);
+}
+
+function begin(cont=false){
+ world=new World();
+ player={x:90,y:H-190,w:48,h:86,vx:0,vy:0,face:1,grounded:false};
+ score=0;
+ if(cont){
+  try{
+   let s=JSON.parse(localStorage.getItem("robinPixelSave"));
+   if(s){hero=s.hero||hero;player.x=s.x||90;score=s.score||0;
+    s.taken?.forEach(i=>world.taken.add(i));}
+  }catch{}
+ }
+ $("score").textContent=score;
+ $("heroName").textContent=hero.toUpperCase();
+ hide("title");hide("pause");hide("dialog");
+ show("hud");show("controls");
+ playing=true;paused=false;last=performance.now();
+ requestAnimationFrame(loop);
+}
+function saveGame(){
+ localStorage.setItem("robinPixelSave",JSON.stringify({
+  hero,x:player.x,score,taken:[...world.taken]
+ }));
+ message("GAME SAVED!");
+}
+$("start").onclick=()=>begin(false);
+$("continue").onclick=()=>begin(true);
+$("pauseBtn").onclick=()=>{paused=true;show("pause")};
+$("resume").onclick=()=>{paused=false;hide("pause");last=performance.now();requestAnimationFrame(loop)};
+$("save").onclick=saveGame;
+$("home").onclick=()=>{
+ saveGame();playing=false;hide("pause");hide("hud");hide("controls");show("title");
+};
+$("closeDialog").onclick=()=>{
+ hide("dialog");paused=false;last=performance.now();requestAnimationFrame(loop);
+};
+
+addEventListener("keydown",e=>{
+ let k=e.key.toLowerCase();
+ keys[k]=true;
+ if([" ","arrowup","w"].includes(k))jumpPressed=true;
+ if(k==="e")talkPressed=true;
+ if(k==="escape"&&playing&&!paused){paused=true;show("pause")}
+});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+addEventListener("blur",()=>{keys={};touch={}});
+
+document.querySelectorAll("[data-key]").forEach(b=>{
+ let k=b.dataset.key;
+ b.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  try{b.setPointerCapture(e.pointerId)}catch{}
+  if(k==="jump")jumpPressed=true;
+  else if(k==="talk")talkPressed=true;
+  else touch[k]=true;
+ });
+ ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>{
+  b.addEventListener(ev,()=>{
+   if(k==="left"||k==="right")touch[k]=false;
+  });
+ });
+});
+
+world=new World();
+player={x:90,y:H-190,w:48,h:86,vx:0,vy:0,face:1,grounded:false};
+ctx.fillStyle="#75b9e7";ctx.fillRect(0,0,W,H);
+</script>
+</body>
+</html>
