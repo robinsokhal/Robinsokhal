@@ -1,0 +1,106 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robin's Stone Paper Scissors</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;display:grid;place-items:center;
+ background:linear-gradient(145deg,#10152f,#34245d,#111a35);
+ color:white;font-family:Arial,sans-serif;text-align:center;padding:18px;
+}
+.game{
+ width:min(440px,100%);padding:27px 18px;
+ background:#ffffff12;border:1px solid #ffffff35;
+ border-radius:25px;box-shadow:0 15px 50px #0006;
+}
+h1{font-size:32px;color:#ffe28a;margin:5px 0}
+.sub{color:#d4d5f5}
+.scoreboard{display:flex;justify-content:space-around;margin:25px 0}
+.score{background:#ffffff16;padding:12px 22px;border-radius:15px}
+.score strong{display:block;font-size:32px;color:#ffe28a;margin-top:5px}
+.choices{display:flex;justify-content:center;gap:13px;margin:27px 0}
+.choice{
+ width:90px;height:90px;border:2px solid #ffffff55;
+ border-radius:20px;background:#ffffff18;color:white;
+ font-size:43px;cursor:pointer;transition:.15s;
+}
+.choice:active{transform:scale(.9)}
+.choice:hover{background:#ffffff35}
+#result{font-size:23px;font-weight:bold;min-height:32px;color:#ffe28a}
+#battle{font-size:20px;min-height:65px;margin:15px 0;color:#fff}
+button.reset{
+ background:#ffe28a;color:#20203d;border:0;
+ padding:13px 25px;border-radius:12px;
+ font-weight:bold;font-size:15px;cursor:pointer;
+}
+footer{font-size:12px;color:#bdbce0;margin-top:25px}
+</style>
+</head>
+<body>
+<div class="game">
+<h1>ROBIN'S ARENA</h1>
+<p class="sub">✊ Stone • ✋ Paper • ✌️ Scissors</p>
+
+<div class="scoreboard">
+ <div class="score">YOU<strong id="you">0</strong></div>
+ <div class="score">DRAW<strong id="draw">0</strong></div>
+ <div class="score">ROBOT<strong id="robot">0</strong></div>
+</div>
+
+<h2>Choose your move!</h2>
+<div class="choices">
+ <button class="choice" onclick="play('stone')" aria-label="Stone">✊</button>
+ <button class="choice" onclick="play('paper')" aria-label="Paper">✋</button>
+ <button class="choice" onclick="play('scissors')" aria-label="Scissors">✌️</button>
+</div>
+
+<div id="battle">Ready for battle?</div>
+<div id="result">MAKE YOUR MOVE!</div>
+<br>
+<button class="reset" onclick="resetGame()">↻ RESET GAME</button>
+<footer>Made for Robin's Arcade 🎮</footer>
+</div>
+
+<script>
+let you=0,robot=0,draw=0;
+const emoji={stone:"✊",paper:"✋",scissors:"✌️"};
+function play(choice){
+ const options=["stone","paper","scissors"];
+ const computer=options[Math.floor(Math.random()*3)];
+ document.getElementById("battle").textContent=
+ emoji[choice]+"  VS  "+emoji[computer];
+ let message="";
+ if(choice===computer){
+  draw++;
+  message="IT'S A DRAW! 🤝";
+ }else if(
+  (choice==="stone"&&computer==="scissors")||
+  (choice==="paper"&&computer==="stone")||
+  (choice==="scissors"&&computer==="paper")
+ ){
+  you++;
+  message="YOU WIN! 🏆";
+ }else{
+  robot++;
+  message="ROBOT WINS! 🤖";
+ }
+ document.getElementById("result").textContent=message;
+ document.getElementById("you").textContent=you;
+ document.getElementById("robot").textContent=robot;
+ document.getElementById("draw").textContent=draw;
+}
+function resetGame(){
+ you=0;robot=0;draw=0;
+ document.getElementById("you").textContent=0;
+ document.getElementById("robot").textContent=0;
+ document.getElementById("draw").textContent=0;
+ document.getElementById("battle").textContent="Ready for battle?";
+ document.getElementById("result").textContent="MAKE YOUR MOVE!";
+}
+</script>
+</body>
+</html>
