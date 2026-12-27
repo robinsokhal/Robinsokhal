@@ -1,0 +1,358 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>8 Ball Pool</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101820;color:white;
+ font-family:Arial,sans-serif;overflow:hidden;
+ touch-action:none;
+}
+header{
+ height:65px;display:flex;align-items:center;
+ justify-content:space-between;padding:0 15px;
+ background:#101820;font-weight:bold;
+}
+h2{margin:0;color:#e8c46a}
+#score{font-size:14px}
+canvas{display:block;width:100%;height:calc(100dvh - 130px)}
+footer{
+ height:65px;display:flex;justify-content:center;
+ align-items:center;gap:12px;
+}
+button{
+ border:0;border-radius:12px;padding:12px 22px;
+ font-size:16px;font-weight:bold;background:#e8c46a;
+ color:#172019;
+}
+#power{width:110px;accent-color:#e8c46a}
+#message{font-size:13px;color:#ddd}
+</style>
+</head>
+<body>
+
+<header>
+ <h2>🎱 8 BALL POOL</h2>
+ <div id="score">PLAYER 1'S TURN</div>
+</header>
+
+<canvas id="table"></canvas>
+
+<footer>
+ <span>POWER</span>
+ <input id="power" type="range" min="1" max="100" value="55">
+ <button id="reset">NEW GAME</button>
+</footer>
+
+<div id="message" style="text-align:center">Drag to aim. Release to shoot!</div>
+
+<script>
+const canvas=document.getElementById("table");
+const ctx=canvas.getContext("2d");
+
+let W,H,balls=[],currentPlayer=1;
+let aiming=false,pointer=null,gameOver=false;
+let message=document.getElementById("message");
+
+const colors=[
+ "#ffffff","#f5d12d","#1767c5","#d52e36",
+ "#542b91","#f18b22","#258c50","#76232a",
+ "#111111","#f5d12d","#1767c5","#d52e36",
+ "#542b91","#f18b22","#258c50","#76232a"
+];
+
+function resize(){
+ const d=Math.min(devicePixelRatio||1,2);
+ W=canvas.clientWidth;
+ H=canvas.clientHeight;
+ canvas.width=W*d;
+ canvas.height=H*d;
+ ctx.setTransform(d,0,0,d,0,0);
+}
+addEventListener("resize",resize);
+
+const R=9;
+let table={x:25,y:35,w:0,h:0};
+
+function setup(){
+ resize();
+ table.w=W-50;
+ table.h=Math.min(H-70,table.w*0.53);
+ table.x=(W-table.w)/2;
+ table.y=(H-table.h)/2;
+
+ balls=[];
+ const left=table.x+table.w*.25;
+ const right=table.x+table.w*.72;
+ const cy=table.y+table.h/2;
+
+ balls.push({
+  x:left,y:cy,vx:0,vy:0,n:0
+ });
+
+ // Triangle rack
+ let n=1;
+ for(let row=0;row<5;row++){
+  for(let col=0;col<=row;col++){
+   let x=right+row*R*1.85;
+   let y=cy+(col-row/2)*R*2.1;
+   balls.push({
+    x,y,vx:0,vy:0,n,
+    color:colors[n],
+    stripe:n>8
+   });
+   n++;
+  }
+ }
+ currentPlayer=1;
+ gameOver=false;
+ updateHUD();
+ message.textContent="Drag backwards from the cue ball to aim, then release!";
+}
+function updateHUD(){
+ document.getElementById("score").textContent=
+ gameOver?"GAME OVER":"PLAYER "+currentPlayer+"'S TURN";
+}
+
+function pockets(){
+ return [
+ [table.x,table.y],
+ [table.x+table.w/2,table.y],
+ [table.x+table.w,table.y],
+ [table.x,table.y+table.h],
+ [table.x+table.w/2,table.y+table.h],
+ [table.x+table.w,table.y+table.h]
+ ];
+}
+
+function drawTable(){
+ ctx.fillStyle="#432b19";
+ ctx.fillRect(table.x-18,table.y-18,table.w+36,table.h+36);
+
+ ctx.fillStyle="#087343";
+ ctx.fillRect(table.x,table.y,table.w,table.h);
+
+ // Table border
+ ctx.strokeStyle="#b88b4b";
+ ctx.lineWidth=5;
+ ctx.strokeRect(table.x,table.y,table.w,table.h);
+
+ // Pockets
+ pockets().forEach(([x,y])=>{
+  ctx.fillStyle="#050505";
+  ctx.beginPath();
+  ctx.arc(x,y,16,0,Math.PI*2);
+  ctx.fill();
+ });
+}
+
+function drawBall(b){
+ if(b.pocketed)return;
+ ctx.save();
+ ctx.shadowColor="#000";
+ ctx.shadowBlur=5;
+ ctx.shadowOffsetY=3;
+
+ ctx.fillStyle=b.n===0?"white":b.color;
+ ctx.beginPath();
+ ctx.arc(b.x,b.y,R,0,Math.PI*2);
+ ctx.fill();
+
+ ctx.shadowBlur=0;
+ if(b.stripe){
+  ctx.fillStyle="white";
+  ctx.fillRect(b.x-R,b.y-4,R*2,8);
+ }
+ if(b.n!==0){
+  ctx.fillStyle="white";
+  ctx.beginPath();
+  ctx.arc(b.x,b.y,4.5,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle="#111";
+  ctx.font="bold 6px Arial";
+  ctx.textAlign="center";
+  ctx.textBaseline="middle";
+  ctx.fillText(b.n,b.x,b.y);
+ }
+ ctx.restore();
+}
+
+function drawAim(){
+ if(!aiming||!pointer||!balls[0]||balls[0].pocketed)return;
+ const b=balls[0];
+ const dx=b.x-pointer.x;
+ const dy=b.y-pointer.y;
+ const len=Math.hypot(dx,dy)||1;
+ const ux=dx/len,uy=dy/len;
+
+ ctx.save();
+ ctx.strokeStyle="#ffffffaa";
+ ctx.setLineDash([6,5]);
+ ctx.lineWidth=2;
+ ctx.beginPath();
+ ctx.moveTo(b.x,b.y);
+ ctx.lineTo(b.x+ux*180,b.y+uy*180);
+ ctx.stroke();
+ ctx.setLineDash([]);
+
+ ctx.strokeStyle="#e8c46a";
+ ctx.lineWidth=3;
+ ctx.beginPath();
+ ctx.moveTo(b.x-ux*20,b.y-uy*20);
+ ctx.lineTo(b.x-ux*55,b.y-uy*55);
+ ctx.stroke();
+ ctx.restore();
+}
+
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ drawTable();
+ balls.forEach(drawBall);
+ drawAim();
+}
+
+function allStopped(){
+ return balls.every(b=>b.pocketed||
+  (Math.abs(b.vx)<.04&&Math.abs(b.vy)<.04));
+}
+
+function updatePhysics(){
+ const friction=.985;
+ balls.forEach(b=>{
+  if(b.pocketed)return;
+  b.x+=b.vx;
+  b.y+=b.vy;
+  b.vx*=friction;
+  b.vy*=friction;
+  if(Math.abs(b.vx)<.04)b.vx=0;
+  if(Math.abs(b.vy)<.04)b.vy=0;
+
+  // Cushion collision
+  if(b.x<table.x+R){b.x=table.x+R;b.vx=Math.abs(b.vx)*.85}
+  if(b.x>table.x+table.w-R){b.x=table.x+table.w-R;b.vx=-Math.abs(b.vx)*.85}
+  if(b.y<table.y+R){b.y=table.y+R;b.vy=Math.abs(b.vy)*.85}
+  if(b.y>table.y+table.h-R){b.y=table.y+table.h-R;b.vy=-Math.abs(b.vy)*.85}
+
+  // Pocket detection
+  pockets().forEach(([x,y])=>{
+   if(Math.hypot(b.x-x,b.y-y)<15){
+    b.pocketed=true;
+    b.vx=b.vy=0;
+    if(b.n===8){
+     gameOver=true;
+     message.textContent="8 BALL POCKETED! PLAYER "+currentPlayer+" WINS!";
+     updateHUD();
+    }
+   }
+  });
+ });
+
+ // Ball collisions
+ for(let i=0;i<balls.length;i++){
+  for(let j=i+1;j<balls.length;j++){
+   const a=balls[i],b=balls[j];
+   if(a.pocketed||b.pocketed)continue;
+   let dx=b.x-a.x,dy=b.y-a.y;
+   let dist=Math.hypot(dx,dy);
+   if(dist===0)dist=.01;
+   if(dist< R*2){
+    let nx=dx/dist,ny=dy/dist;
+    let overlap=R*2-dist;
+    a.x-=nx*overlap/2;
+    a.y-=ny*overlap/2;
+    b.x+=nx*overlap/2;
+    b.y+=ny*overlap/2;
+
+    let relative=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+    if(relative>0){
+     a.vx-=relative*nx;
+     a.vy-=relative*ny;
+     b.vx+=relative*nx;
+     b.vy+=relative*ny;
+    }
+   }
+  }
+ }
+}
+
+function shoot(){
+ if(!pointer||!allStopped()||gameOver)return;
+ const cue=balls[0];
+ const dx=cue.x-pointer.x;
+ const dy=cue.y-pointer.y;
+ const len=Math.hypot(dx,dy);
+ if(len<5)return;
+
+ const power=Number(document.getElementById("power").value)/100;
+ const force=Math.min(len/35,1.8)*power*13;
+ cue.vx=dx/len*force;
+ cue.vy=dy/len*force;
+ aiming=false;
+ pointer=null;
+ message.textContent="Nice shot!";
+
+ // Switch turns when the balls stop
+ waitForTurn();
+}
+
+function waitForTurn(){
+ const check=()=>{
+  if(gameOver)return;
+  if(allStopped()){
+   currentPlayer=currentPlayer===1?2:1;
+   updateHUD();
+   message.textContent="Player "+currentPlayer+": take your shot!";
+  }else{
+   requestAnimationFrame(check);
+  }
+ };
+ requestAnimationFrame(check);
+}
+
+function getPosition(e){
+ const rect=canvas.getBoundingClientRect();
+ return {x:e.clientX-rect.left,y:e.clientY-rect.top};
+}
+
+canvas.addEventListener("pointerdown",e=>{
+ if(gameOver||!allStopped())return;
+ const p=getPosition(e);
+ const cue=balls[0];
+ if(!cue.pocketed&&Math.hypot(p.x-cue.x,p.y-cue.y)<45){
+  aiming=true;
+  pointer=p;
+  canvas.setPointerCapture(e.pointerId);
+ }
+});
+
+canvas.addEventListener("pointermove",e=>{
+ if(aiming)pointer=getPosition(e);
+});
+
+canvas.addEventListener("pointerup",e=>{
+ if(aiming){
+  pointer=getPosition(e);
+  shoot();
+ }
+});
+
+document.getElementById("reset").onclick=setup;
+
+let previous=0;
+function loop(time){
+ const delta=Math.min((time-previous)/16.67,2);
+ previous=time;
+ if(!allStopped())updatePhysics();
+ draw();
+ requestAnimationFrame(loop);
+}
+
+setup();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
