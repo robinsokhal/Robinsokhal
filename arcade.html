@@ -1,0 +1,366 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Robin's Arcade</title>
+<style>
+*{box-sizing:border-box}
+:root{
+  --red:#ed334b;
+  --dark:#17191f;
+  --panel:#252831;
+  --muted:#aeb3c0;
+}
+body{
+  margin:0;
+  background:#17191f;
+  color:white;
+  font-family:Arial,Helvetica,sans-serif;
+}
+header{
+  height:72px;
+  background:#20232b;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 6%;
+  border-bottom:1px solid #363943;
+  position:sticky;
+  top:0;
+  z-index:10;
+}
+.logo{
+  font-size:23px;
+  font-weight:900;
+  letter-spacing:-1px;
+}
+.logo span{color:var(--red)}
+.profile{
+  background:#363943;
+  border-radius:30px;
+  padding:10px 16px;
+  font-size:13px;
+}
+main{
+  max-width:1200px;
+  margin:auto;
+  padding:25px 22px 70px;
+}
+.hero{
+  background:linear-gradient(120deg,#a91e38,#ed334b 55%,#f47765);
+  border-radius:24px;
+  padding:38px 30px;
+  min-height:230px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  overflow:hidden;
+  position:relative;
+}
+.hero h1{
+  font-size:clamp(35px,7vw,62px);
+  margin:8px 0;
+  letter-spacing:-3px;
+}
+.hero p{color:#ffe2e6}
+.hero .tag{
+  font-size:11px;
+  letter-spacing:3px;
+  font-weight:bold;
+}
+.hero-art{
+  font-size:clamp(75px,15vw,140px);
+  filter:drop-shadow(0 15px 10px #71152c);
+}
+.play{
+  display:inline-block;
+  background:white;
+  color:#c31d38;
+  border-radius:30px;
+  padding:13px 24px;
+  text-decoration:none;
+  font-weight:bold;
+  margin-top:10px;
+}
+.section-title{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin:35px 0 17px;
+}
+.section-title h2{font-size:21px;margin:0}
+.section-title small{color:var(--muted)}
+.search{
+  width:100%;
+  padding:15px 18px;
+  background:#252831;
+  border:1px solid #414551;
+  color:white;
+  border-radius:14px;
+  font-size:15px;
+  outline:none;
+}
+.search:focus{border-color:var(--red)}
+.categories{
+  display:flex;
+  gap:10px;
+  overflow-x:auto;
+  padding:15px 0;
+}
+.category{
+  border:1px solid #414551;
+  color:white;
+  background:#252831;
+  border-radius:30px;
+  padding:10px 17px;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.category.active{
+  background:var(--red);
+  border-color:var(--red);
+}
+.grid{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:17px;
+}
+.game{
+  background:#252831;
+  border:1px solid #383c48;
+  border-radius:17px;
+  overflow:hidden;
+  cursor:pointer;
+  transition:.2s;
+}
+.game:hover{
+  transform:translateY(-5px);
+  border-color:#ed334b;
+}
+.cover{
+  height:145px;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  font-size:65px;
+  background:linear-gradient(145deg,#343b50,#252831);
+}
+.game:nth-child(4n+2) .cover{
+  background:linear-gradient(145deg,#62304b,#29243a);
+}
+.game:nth-child(4n+3) .cover{
+  background:linear-gradient(145deg,#235a5b,#252831);
+}
+.game:nth-child(4n+4) .cover{
+  background:linear-gradient(145deg,#65502c,#252831);
+}
+.details{padding:13px}
+.details h3{font-size:15px;margin:0 0 7px}
+.details p{font-size:12px;color:var(--muted);margin:0 0 12px}
+.launch{
+  display:block;
+  text-align:center;
+  background:#ed334b;
+  color:white;
+  text-decoration:none;
+  padding:10px;
+  border-radius:9px;
+  font-size:13px;
+  font-weight:bold;
+}
+.launch:hover{background:#ff5268}
+.empty{
+  display:none;
+  text-align:center;
+  padding:35px;
+  color:var(--muted);
+}
+footer{
+  text-align:center;
+  padding:30px;
+  color:#9298a5;
+  border-top:1px solid #30343d;
+  font-size:12px;
+}
+@media(max-width:850px){
+  .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:600px){
+  header{padding:0 17px}
+  main{padding:18px 14px 50px}
+  .hero{padding:26px 20px;min-height:190px}
+  .hero-art{font-size:75px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+  .cover{height:115px;font-size:52px}
+  .details{padding:10px}
+  .details h3{font-size:13px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">ROBIN<span>'S</span> ARCADE</div>
+  <div class="profile">👤 ROBIN</div>
+</header>
+
+<main>
+
+<section class="hero">
+  <div>
+    <div class="tag">WELCOME TO YOUR GAME WORLD</div>
+    <h1>LET'S PLAY.</h1>
+    <p>Your games. Your world. Your adventure.</p>
+    <a href="#library" class="play">Explore Games →</a>
+  </div>
+  <div class="hero-art">🎮</div>
+</section>
+
+<div class="section-title" id="library">
+  <h2>Game Library</h2>
+  <small id="count">14 GAMES</small>
+</div>
+
+<input class="search" id="search"
+placeholder="🔍 Search your favourite game..."
+oninput="filterGames()">
+
+<div class="categories">
+  <button class="category active" onclick="setCategory('All',this)">All Games</button>
+  <button class="category" onclick="setCategory('Adventure',this)">Adventure</button>
+  <button class="category" onclick="setCategory('Racing',this)">Racing</button>
+  <button class="category" onclick="setCategory('Classic',this)">Classic</button>
+  <button class="category" onclick="setCategory('Action',this)">Action</button>
+  <button class="category" onclick="setCategory('Strategy',this)">Strategy</button>
+</div>
+
+<div class="grid" id="grid">
+
+<div class="game" data-category="Classic" data-name="Snake Game">
+<div class="cover">🐍</div>
+<div class="details"><h3>Snake Game</h3><p>Classic arcade</p>
+<a class="launch" href="snake.html">PLAY NOW →</a></div>
+</div>
+
+<div class="game" data-category="Classic" data-name="Tic Tac Toe">
+<div class="cover">❎</div>
+<div class="details"><h3>Tic Tac Toe</h3><p>Classic challenge</p>
+<a class="launch" href="tictactoe.html">PLAY NOW →</a></div>
+</div>
+
+<div class="game" data-category="Racing" data-name="Car Racing">
+<div class="cover">🏎️</div>
+<div class="details"><h3>Car Racing</h3><p>Speed challenge</p>
+<a class="launch" href="carracing.html">PLAY NOW →</a></div>
+</div>
+
+<div class="game" data-category="Strategy" data-name="Ludo">
+<div class="cover">🎲</div>
+<div class="details"><h3>Ludo</h3><p>Board game</p>
+<a class="launch" href="ludo.html">PLAY NOW →</a></div>
+</div>
+
+<div class="game" data-category="Adventure" data-name="Robin Adventure">
+<div class="cover">🕹️</div>
+<div class="details"><h3>Robin Adventure</h3><p>Platform adventure</p>
+<a class="launch" href="platformer.html">PLAY NOW →</a></div>
+</div>
+
+<div class="game" data-category="Adventure" data-name="Lost Kingdom">
+<div class="cover">🏰</div>
+<div class="details"><h3>The Four: Lost Kingdom</h3><p>Fantasy adventure</p>
+<a class="launch" href="lostkingdom.html">PLAY NOW →</a></div>
+</div>
+
+<div class="game" data-category="Action" data-name="Battle Arena">
+<div class="cover">⚔️</div>
+<div class="details"><h3>The Four: Battle Arena</h3><p>Battle challenge</p>
+<a class="launch" href="battlearena.html">PLAY NOW →</a></div>
+</div>
+
+<div class="game" data-category="Action" data-name="Four Way Showdown">
+<div class="cover">🛡️</div>
+<div class="details"><h3>Four-Way Showdown</h3><p>Four player challenge</p>
+<a class="launch" href="fourway.html">PLAY NOW →</a></div>
+</div>
+
+<div class="game" data-category="Adventure" data-name="Subway Rush">
+<div class="cover">🚇</div>
+<div class="details"><h3>Robin's Subway Rush</h3><p>Endless runner</p>
+<a class="launch" href="subway.html">PLAY NOW →</a></div>
+</div>
+
+<div class="game" data-category="Adventure" data-name="Spider Forest">
+<div class="cover">🕷️</div>
+<div class="details"><h3>Spider Forest</h3><p>Spider adventure</p>
+<a class="launch" href="spider.html">PLAY NOW →</a></div>
+</div>
+
+<div class="game" data-category="Classic" data-name="8 Ball Pool">
+<div class="cover">🎱</div>
+<div class="details"><h3>8 Ball Pool</h3><p>Pool challenge</p>
+<a class="launch" href="pool.html">PLAY NOW →</a></div>
+</div>
+
+<div class="game" data-category="Strategy" data-name="Township">
+<div class="cover">🏡</div>
+<div class="details"><h3>Robin's Township</h3><p>Build your town</p>
+<a class="launch" href="township.html">PLAY NOW →</a></div>
+</div>
+
+<div class="game" data-category="Action" data-name="Robin Battle Arena">
+<div class="cover">🌟</div>
+<div class="details"><h3>Robin's Battle Arena</h3><p>Island survival</p>
+<a class="launch" href="battlearenarobin.html">PLAY NOW →</a></div>
+</div>
+
+<div class="game" data-category="Classic" data-name="Stone Paper Scissors">
+<div class="cover">✊</div>
+<div class="details"><h3>Stone Paper Scissors</h3><p>Classic fun</p>
+<a class="launch" href="stonepaperscissors.html">PLAY NOW →</a></div>
+</div>
+
+</div>
+
+<div class="empty" id="empty">No games found. Try another search!</div>
+
+</main>
+
+<footer>
+ROBIN'S ARCADE<br><br>
+MADE WITH ❤️ BY ROBIN SOKHAL
+</footer>
+
+<script>
+let currentCategory="All";
+
+function setCategory(category,button){
+ currentCategory=category;
+ document.querySelectorAll(".category").forEach(b=>b.classList.remove("active"));
+ button.classList.add("active");
+ filterGames();
+}
+
+function filterGames(){
+ const search=document.getElementById("search").value.toLowerCase();
+ const games=document.querySelectorAll(".game");
+ let visible=0;
+
+ games.forEach(game=>{
+  const name=game.dataset.name.toLowerCase();
+  const category=game.dataset.category;
+  const matchName=name.includes(search);
+  const matchCategory=currentCategory==="All"||category===currentCategory;
+  game.style.display=matchName&&matchCategory?"block":"none";
+  if(matchName&&matchCategory)visible++;
+ });
+
+ document.getElementById("count").textContent=visible+" GAMES";
+ document.getElementById("empty").style.display=visible?"none":"block";
+}
+
+</script>
+</body>
+</html>
