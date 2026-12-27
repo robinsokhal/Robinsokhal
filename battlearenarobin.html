@@ -1,0 +1,233 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Robin's Battle Arena</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#16281d;color:#fff;font-family:system-ui,Arial,sans-serif;touch-action:none}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none}
+#hud{position:fixed;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;gap:5px;pointer-events:none;z-index:2}
+.pill{background:#09150edb;border:1px solid #ffffff44;border-radius:10px;padding:7px 9px;font-size:12px;font-weight:900;text-shadow:0 1px 3px #000}
+#message{position:fixed;top:54px;left:50%;transform:translateX(-50%);padding:7px 11px;border-radius:10px;background:#09150edb;font-size:12px;white-space:nowrap;pointer-events:none}
+#controls{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;align-items:end;pointer-events:none}
+#pad{display:grid;grid-template-columns:48px 48px 48px;grid-template-rows:48px 48px;gap:5px;pointer-events:auto}
+.ctrl{width:48px;height:48px;border:1px solid #ffffff77;border-radius:13px;background:#0b1a12dd;color:#fff;font-size:21px;font-weight:bold;padding:0;touch-action:none}
+#boost{width:68px;height:68px;border-radius:50%;background:#e6c66b;color:#26301b;font-size:13px;pointer-events:auto}
+#menu{position:fixed;inset:0;z-index:5;background:#07140deF;display:grid;place-items:center;padding:20px}
+.panel{width:min(390px,94vw);background:linear-gradient(145deg,#284b31,#102319);border:2px solid #b9df83;border-radius:22px;padding:23px;text-align:center;box-shadow:0 15px 45px #0009}
+h1{font-size:clamp(32px,9vw,45px);line-height:1.02;color:#d5f69c;margin:0 0 12px}
+.panel p{line-height:1.5;color:#e4eedc;font-size:14px}
+button{font:900 16px system-ui;border:0;border-radius:12px;padding:13px 20px;background:#c9ee8c;color:#172719;touch-action:manipulation}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div class="pill">🏝️ ROBIN'S ARENA</div>
+ <div class="pill">👥 <span id="remaining">12</span></div>
+ <div class="pill">⭐ <span id="score">0</span></div>
+ <div class="pill">💚 <span id="health">100</span></div>
+</div>
+<div id="message">Explore • collect stars • stay in the safe zone</div>
+<div id="controls">
+ <div id="pad">
+  <span></span><button class="ctrl" data-dir="up">▲</button><span></span>
+  <button class="ctrl" data-dir="left">◀</button>
+  <button class="ctrl" data-dir="down">▼</button>
+  <button class="ctrl" data-dir="right">▶</button>
+ </div>
+ <button id="boost">DASH</button>
+</div>
+<div id="menu">
+ <div class="panel">
+  <h1>ROBIN'S<br>BATTLE ARENA</h1>
+  <p>A colourful island survival challenge. Explore the map, collect glowing stars, find healing supplies and avoid the roaming arena bots.</p>
+  <p>Move with the arrow pad or WASD. Use DASH for a quick speed burst.</p>
+  <button id="start">ENTER ISLAND ▶</button>
+ </div>
+</div>
+<script>
+(()=>{
+"use strict";
+const canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+const $=id=>document.getElementById(id);
+const WORLD=2400, BOT_COUNT=11;
+let W=0,H=0,D=1,raf=0,running=false,frame=0;
+let player,bots,pickups,zone,camera,score,health,dashUntil=0,lastTime=0;
+const input={up:false,down:false,left:false,right:false};
+const rand=(a,b)=>a+Math.random()*(b-a);
+function resize(){
+ D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+ canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);
+ ctx.setTransform(D,0,0,D,0,0);
+}
+addEventListener("resize",resize);resize();
+function hud(){
+ $("remaining").textContent=1+bots.filter(b=>b.active).length;
+ $("score").textContent=score;$("health").textContent=health;
+}
+function start(){
+ if(running)return;
+ cancelAnimationFrame(raf);
+ player={x:WORLD/2,y:WORLD/2,r:15,speed:3.1};
+ bots=Array.from({length:BOT_COUNT},(_,i)=>({
+  x:rand(100,WORLD-100),y:rand(100,WORLD-100),
+  r:14,speed:rand(.55,.9),phase:rand(0,8),active:true,
+  color:["#d99c58","#9a83d5","#df786c","#79b9ce"][i%4]
+ }));
+ pickups=Array.from({length:45},(_,i)=>({
+  x:rand(70,WORLD-70),y:rand(70,WORLD-70),
+  type:i%4===0?"heart":"star",taken:false
+ }));
+ zone={x:WORLD/2,y:WORLD/2,r:1050};
+ camera={x:0,y:0};score=0;health=100;frame=0;dashUntil=0;
+ running=true;$("menu").classList.add("hidden");
+ $("message").textContent="Collect stars and avoid the arena bots!";
+ hud();lastTime=performance.now();raf=requestAnimationFrame(loop);
+}
+$("start").addEventListener("click",start);
+$("start").addEventListener("pointerup",e=>{e.preventDefault();start()});
+document.querySelectorAll("[data-dir]").forEach(btn=>{
+ const dir=btn.dataset.dir;
+ btn.addEventListener("pointerdown",e=>{e.preventDefault();input[dir]=true;btn.setPointerCapture(e.pointerId)});
+ ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>btn.addEventListener(ev,()=>input[dir]=false));
+});
+addEventListener("keydown",e=>{
+ const map={ArrowUp:"up",w:"up",ArrowDown:"down",s:"down",ArrowLeft:"left",a:"left",ArrowRight:"right",d:"right"};
+ if(map[e.key]){input[map[e.key]]=true;e.preventDefault()}
+ if(e.key==="Shift")dash();
+});
+addEventListener("keyup",e=>{
+ const map={ArrowUp:"up",w:"up",ArrowDown:"down",s:"down",ArrowLeft:"left",a:"left",ArrowRight:"right",d:"right"};
+ if(map[e.key])input[map[e.key]]=false;
+});
+function dash(){if(running)dashUntil=performance.now()+650}
+$("boost").addEventListener("pointerdown",e=>{e.preventDefault();dash()});
+function drawGround(){
+ ctx.fillStyle="#78a85b";ctx.fillRect(0,0,W,H);
+ const startX=Math.floor(camera.x/90)*90,startY=Math.floor(camera.y/90)*90;
+ for(let wx=startX;wx<camera.x+W+90;wx+=90){
+  for(let wy=startY;wy<camera.y+H+90;wy+=90){
+   const sx=wx-camera.x,sy=wy-camera.y;
+   const v=Math.sin(wx*.013)*Math.cos(wy*.017);
+   ctx.fillStyle=v>.25?"#83b663":"#70a354";
+   ctx.fillRect(sx,sy,88,88);
+   if(((wx+wy)/90)%3===0){ctx.fillStyle="#d6e6a433";ctx.fillRect(sx+17,sy+24,3,3)}
+  }
+ }
+ ctx.strokeStyle="#b9a47b";ctx.lineWidth=42;ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(160-camera.x,1900-camera.y);ctx.lineTo(720-camera.x,1300-camera.y);ctx.lineTo(1160-camera.x,1120-camera.y);ctx.lineTo(1700-camera.x,560-camera.y);ctx.stroke();
+ ctx.strokeStyle="#e7d3a077";ctx.lineWidth=2;ctx.setLineDash([14,16]);ctx.stroke();ctx.setLineDash([]);
+ [[420,520,105,70],[1780,1670,135,82],[1980,450,85,58]].forEach(([x,y,rx,ry])=>{
+  ctx.fillStyle="#3f9db0";ctx.beginPath();ctx.ellipse(x-camera.x,y-camera.y,rx,ry,0,0,7);ctx.fill();
+  ctx.strokeStyle="#b5e3d5";ctx.lineWidth=5;ctx.stroke();
+ });
+ for(let i=0;i<75;i++){
+  const wx=(i*317+150)%WORLD,wy=(i*487+80)%WORLD;
+  const x=wx-camera.x,y=wy-camera.y;
+  if(x<-35||x>W+35||y<-35||y>H+35)continue;
+  ctx.fillStyle="#68472d";ctx.fillRect(x-4,y,8,16);
+  ctx.fillStyle="#315f36";ctx.beginPath();ctx.arc(x,y-5,18,0,7);ctx.fill();
+  ctx.fillStyle="#4d8846";ctx.beginPath();ctx.arc(x-6,y-10,11,0,7);ctx.fill();
+ }
+ for(let i=0;i<16;i++){
+  const wx=(i*431+280)%WORLD,wy=(i*293+370)%WORLD;
+  const x=wx-camera.x,y=wy-camera.y;
+  if(x<-55||x>W+55||y<-55||y>H+55)continue;
+  ctx.fillStyle="#d6bd8b";ctx.fillRect(x-19,y-15,38,30);
+  ctx.fillStyle="#a64f3e";ctx.beginPath();ctx.moveTo(x-24,y-15);ctx.lineTo(x,y-36);ctx.lineTo(x+24,y-15);ctx.fill();
+  ctx.fillStyle="#6f9bb0";ctx.fillRect(x-12,y-7,8,8);ctx.fillRect(x+4,y-7,8,8);
+ }
+}
+function drawZone(){
+ const x=zone.x-camera.x,y=zone.y-camera.y;
+ ctx.save();ctx.fillStyle="#1c67b533";ctx.fillRect(0,0,W,H);
+ ctx.globalCompositeOperation="destination-out";
+ ctx.beginPath();ctx.arc(x,y,zone.r,0,Math.PI*2);ctx.fill();
+ ctx.globalCompositeOperation="source-over";
+ ctx.strokeStyle="#b7efff";ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,zone.r,0,7);ctx.stroke();
+ ctx.restore();
+}
+function drawPickups(){
+ pickups.forEach(p=>{
+  if(p.taken)return;
+  const x=p.x-camera.x,y=p.y-camera.y;
+  if(x<-25||x>W+25||y<-25||y>H+25)return;
+  ctx.font="21px sans-serif";ctx.textAlign="center";
+  ctx.fillText(p.type==="star"?"⭐":"💚",x,y+7);
+ });
+}
+function drawCharacter(x,y,color,label,isPlayer=false){
+ const sx=x-camera.x,sy=y-camera.y;
+ ctx.fillStyle="#0005";ctx.beginPath();ctx.ellipse(sx,sy+12,14,6,0,0,7);ctx.fill();
+ ctx.fillStyle=color;ctx.beginPath();ctx.arc(sx,sy,14,0,7);ctx.fill();
+ ctx.fillStyle="#f0c69d";ctx.beginPath();ctx.arc(sx,sy-5,8,0,7);ctx.fill();
+ ctx.fillStyle="#fff";ctx.font="bold 10px Arial";ctx.textAlign="center";ctx.fillText(label,sx,sy-23);
+ if(isPlayer){ctx.strokeStyle="#eaffb5";ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy,19,0,7);ctx.stroke()}
+}
+function update(dt,now){
+ frame++;
+ let dx=Number(input.right)-Number(input.left),dy=Number(input.down)-Number(input.up);
+ if(dx||dy){const len=Math.hypot(dx,dy);dx/=len;dy/=len}
+ const speed=now<dashUntil?6.3:player.speed;
+ player.x=Math.max(20,Math.min(WORLD-20,player.x+dx*speed*dt));
+ player.y=Math.max(20,Math.min(WORLD-20,player.y+dy*speed*dt));
+ camera.x=Math.max(0,Math.min(WORLD-W,player.x-W/2));
+ camera.y=Math.max(0,Math.min(WORLD-H,player.y-H/2));
+ bots.forEach(b=>{
+  if(!b.active)return;
+  const a=Math.atan2(player.y-b.y,player.x-b.x);
+  const wobble=Math.sin(frame*.025+b.phase)*.35;
+  b.x+=Math.cos(a+wobble)*b.speed*dt;
+  b.y+=Math.sin(a+wobble)*b.speed*dt;
+  if(Math.hypot(player.x-b.x,player.y-b.y)<29){
+   b.active=false;health=Math.max(0,health-12);score+=20;
+   $("message").textContent="You dodged an arena bot! Keep moving.";
+   hud();
+  }
+ });
+ pickups.forEach(p=>{
+  if(p.taken)return;
+  if(Math.hypot(player.x-p.x,player.y-p.y)<28){
+   p.taken=true;
+   if(p.type==="star"){score+=50;$("message").textContent="Star collected! +50 points ⭐"}
+   else{health=Math.min(100,health+18);$("message").textContent="Health restored! 💚"}
+   hud();
+  }
+ });
+ if(frame%100===0&&zone.r>190)zone.r-=9;
+ if(Math.hypot(player.x-zone.x,player.y-zone.y)>zone.r&&frame%25===0){
+  health=Math.max(0,health-3);$("message").textContent="⚠️ Outside the safe zone!";hud();
+ }
+}
+function render(){
+ drawGround();drawPickups();
+ bots.forEach(b=>{if(b.active)drawCharacter(b.x,b.y,b.color,"BOT")});
+ drawZone();drawCharacter(player.x,player.y,"#d4ef91","YOU",true);
+}
+function finish(won){
+ running=false;cancelAnimationFrame(raf);
+ $("menu").classList.remove("hidden");
+ document.querySelector(".panel").innerHTML=
+ `<h1>${won?"ISLAND CLEARED!":"ROUND OVER"}</h1>
+ <p>Final score: <b>${score}</b></p>
+ <p>${won?"You outlasted the arena!":"Good try. Ready for another round?"}</p>
+ <button id="again">PLAY AGAIN ↻</button>`;
+ $("again").addEventListener("click",start);
+}
+function loop(now){
+ if(!running)return;
+ const dt=Math.min((now-lastTime)/16.67,2);lastTime=now;
+ update(dt,now);render();
+ if(health<=0){finish(false);return}
+ if(bots.every(b=>!b.active)){finish(true);return}
+ raf=requestAnimationFrame(loop);
+}
+})();
+</script>
+</body>
+</html>
